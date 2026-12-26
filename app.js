@@ -975,18 +975,18 @@
       '<button class="btn danger" data-action="wipe">Delete all trips</button></div>' +
       '<p class="small muted">Example trips are fictional and labelled; remove them any time.</p></div>' +
       '<div class="card" id="support-card"><h2>Support RailRestCrew</h2>' +
-      '<p class="small" style="margin-top:0">RailRestCrew is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps MoneyMakerAI build more free tools for crews.</p>' +
+      '<p class="small" style="margin-top:0">RailRestCrew is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps Ironwell Works build more free tools for crews.</p>' +
       '<div class="actions"><a class="btn amber" id="tip-link" href="https://donate.stripe.com/bJefZi4IG90W1w39c08AE00" target="_blank" rel="noopener noreferrer">Leave an optional tip ♥</a></div>' +
       '<p class="small muted" style="margin-bottom:0">Opens Stripe in a new tab. Tips are pay-what-you-want in CAD. Tipping is never required.</p></div>' +
       '<div class="card" id="disclaimer-privacy"><h2>Disclaimer &amp; Privacy</h2>' +
-      '<p class="small" style="margin-top:0">Published by MoneyMakerAI. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device; nothing is sent to any server.</p>' +
+      '<p class="small" style="margin-top:0">Published by Ironwell Works. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device; nothing is sent to any server.</p>' +
       '<p class="small" style="margin-bottom:0"><a href="privacy.html" target="_blank" rel="noopener">Read the full Privacy Policy</a></p></div>' +
       '<div class="card" id="install-card"></div>' +
       disclaimer();
   }
 
   function privacyNote() {
-    return '<p class="disclaimer privacy-note">Published by MoneyMakerAI. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device; nothing is sent to any server. © 2026 MoneyMakerAI. All rights reserved.</p>';
+    return '<p class="disclaimer privacy-note">Published by Ironwell Works. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device; nothing is sent to any server. © 2026 Ironwell Works. All rights reserved.</p>';
   }
 
   function disclaimer() {

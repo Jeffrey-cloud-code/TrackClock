@@ -82,4 +82,4 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 
 ## License & Copyright
 
-© 2026 MoneyMakerAI. All rights reserved. No license is granted to copy, redistribute, or resell this software.
+© 2026 Ironwell Works. All rights reserved. No license is granted to copy, redistribute, or resell this software.
