@@ -1006,7 +1006,7 @@
   }
   function feedbackCard() {
     return '<div class="card" id="feedback-card"><h2>We\'d love to hear your feedback</h2>' +
-      '<p class="small" style="margin-top:0">Share a feature idea, a missing rule, or a bug. Your trip logs stay on this device — only the note you send leaves the phone.</p>' +
+      '<p class="small" style="margin-top:0">Share a feature idea, a missing rule, or a bug. Your trip logs stay on this device — only the note you send is shared.</p>' +
       '<div class="actions" style="margin-top:0"><button type="button" class="btn amber" data-action="feedback-open">We\'d love to hear your feedback</button></div></div>';
   }
 
@@ -2020,10 +2020,15 @@
     }
     var url = F.issueUrl(parsed, feedbackContext());
     var opened = null;
-    try { opened = window.open(url, "_blank", "noopener"); } catch (e) { opened = null; }
+    try {
+      opened = window.open(url, "_blank");
+      if (opened) opened.opener = null;
+    } catch (e) { opened = null; }
     feedbackStatus = {
       kind: "ok",
-      text: opened ? "GitHub should have opened with your note filled in. Review it, then submit the issue." : "Tap the link below to open GitHub with your note filled in.",
+      text: opened
+        ? "GitHub should have opened with your note filled in. Review it, then submit the issue. If it did not open, use the link below."
+        : "Tap the link below to open GitHub with your note filled in.",
       issueUrl: url
     };
     paintFeedbackModal();
