@@ -26,7 +26,10 @@ Rulebooks are reference presets — always verify against your local collective 
   turned on or hidden in Settings.
 - **Rules** – plain summary of the active rulebook (Canada DRPR by default).
 - **Settings** – optional home terminal, pay estimate (hourly, per mile, or per trip; rates blank by default), reset minimum 32/36 h,
-  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all.
+  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, and **We'd love to hear your feedback**.
+- **Feedback** – a footer link on every screen, plus a Settings card. Opens a short form for a feature idea, rulebook request, bug report, or general note.
+  Contact is optional. The note includes the active rulebook name and app version only — never trip logs. With no extra setup, **Send on GitHub**
+  opens a pre-filled issue on this repository, and **Copy feedback** is there for anyone without a GitHub account.
 
 ## Rules encoded (public Transport Canada DRPR, freight rules in force 25 May 2023)
 - 12 h maximum duty (s. 7.1); +45 min admin/briefing only (s. 7.6); deadhead/re-crew/wait (s. 7.7); emergency up to +4 h (s. 7.8).
@@ -41,10 +44,11 @@ Rulebooks are reference presets — always verify against your local collective 
 `node tests/ux.test.js`
 `node tests/rulesets.test.js`
 `node tests/cra.test.js`
+`node tests/feedback.test.js`
 
 ## Files
 index.html, styles.css, rules.js (DRPR engine from Canadian Crew Log), engine.js (Time Book logic), app.js (screens),
-sw.js + manifest.webmanifest (offline/install on https), install.js (Add to Home Screen helper), icons/, tests/, screenshots/.
+sw.js + manifest.webmanifest (offline/install on https), install.js (Add to Home Screen helper), feedback.js (feedback notes), icons/, tests/, screenshots/.
 
 Not affiliated with any railway, regulator or union. Not an official timeslip, crew system or clearance to work.
 
@@ -79,6 +83,12 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 - Durations (rest booked, held away, limbo, claim hours, custom rule hours, pay-stub hours) are entered as **Hrs** and **Min**. The Time Book still stores decimal hours, so older trips, rest math, and backups stay the same. Screens show `8h 45m` plus the decimal when it helps payroll.
 - Optional **Crew members** on each trip (Engineer, Conductor, Trainee/Brakeman, or any role). Names are remembered on this device for tap-to-fill. They show on the trip card, in search, in print, and in the CSV.
 - **Install** in the header, a dismissible banner, and a Settings guide: one-tap install when the browser offers it, two-step Add to Home Screen on iPhone Safari, and a short tip on a computer. Hidden when the app is already installed. Dismissal is remembered on this device.
+
+## v1.12 — Feedback
+- **We'd love to hear your feedback** is on every screen footer and as a Settings card. The form asks for a category, a note, and an optional name or email.
+- Default delivery needs no backend: the app opens `https://github.com/Jeffrey-cloud-code/Railrestcrew/issues/new` with the category, title, and formatted body. **Copy feedback** covers crews without a GitHub account.
+- To send notes straight to an inbox later, set `FEEDBACK_ENDPOINT` in `feedback.js` to a Formspree, Web3Forms, or webhook URL. For Web3Forms, also set `FEEDBACK_ACCESS_KEY`. Leave both empty to keep the GitHub Issue flow.
+- No public contact email is published in this repo, so the form does not offer `mailto:`.
 
 ## License & Copyright
 
