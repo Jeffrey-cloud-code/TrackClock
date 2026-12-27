@@ -43,26 +43,34 @@ function walk(dir, acc) {
   return acc;
 }
 
-eq(U.APP_VERSION, "2.2.1");
-eq(U.CHANGELOG.length, 2);
-eq(U.CHANGELOG[0].version, "2.2.0");
-eq(U.CHANGELOG[1].version, "2.1.0");
-check(U.CHANGELOG[0].items.join(" ").indexOf("Automatic background updates") >= 0);
-check(U.CHANGELOG[0].items.join(" ").indexOf("Updates page") >= 0);
-check(U.CHANGELOG[0].items.join(" ").indexOf("crimson and charcoal") >= 0);
-check(U.CHANGELOG[1].items.join(" ").indexOf("RailRestCrew") >= 0);
-check(U.CHANGELOG[1].items.join(" ").indexOf("Ironwell Works") >= 0);
-check(U.CHANGELOG[1].items.join(" ").indexOf("pocket-watch") >= 0);
-check(U.CHANGELOG[1].items.join(" ").indexOf("carry-over") >= 0);
-check(U.CHANGELOG[1].items.join(" ").indexOf("Over-10") >= 0);
+eq(U.APP_VERSION, "2.2.2");
+eq(U.CHANGELOG.length, 4);
+eq(U.CHANGELOG[0].version, "2.2.2");
+eq(U.CHANGELOG[1].version, "2.2.1");
+eq(U.CHANGELOG[2].version, "2.2.0");
+eq(U.CHANGELOG[3].version, "2.1.0");
+check(U.CHANGELOG[0].items.join(" ").indexOf("We'd love to hear your ideas") >= 0);
+check(U.CHANGELOG[0].items.join(" ").indexOf("Send Feedback") >= 0);
+check(U.CHANGELOG[0].items.join(" ").indexOf("Copy Email") >= 0);
+check(U.CHANGELOG[1].items.join(" ").indexOf("ad-free") >= 0);
+check(U.CHANGELOG[2].items.join(" ").indexOf("Automatic background updates") >= 0);
+check(U.CHANGELOG[2].items.join(" ").indexOf("Updates page") >= 0);
+check(U.CHANGELOG[2].items.join(" ").indexOf("crimson and charcoal") >= 0);
+check(U.CHANGELOG[3].items.join(" ").indexOf("RailRestCrew") >= 0);
+check(U.CHANGELOG[3].items.join(" ").indexOf("Ironwell Works") >= 0);
+check(U.CHANGELOG[3].items.join(" ").indexOf("pocket-watch") >= 0);
+check(U.CHANGELOG[3].items.join(" ").indexOf("carry-over") >= 0);
+check(U.CHANGELOG[3].items.join(" ").indexOf("Over-10") >= 0);
 eq(U.bannerCopy, undefined, "promo banner copy is gone");
 eq(U.shouldShowUpgradeBanner, undefined, "What's New upgrade banner helper is gone");
 
 var store = memStore();
 U.markVersionSeen(store);
-eq(U.seenVersion(store), "2.2.1");
+eq(U.seenVersion(store), "2.2.2");
 
 var html = U.changelogHtml();
+check(html.indexOf("v2.2.2") >= 0);
+check(html.indexOf("v2.2.1") >= 0);
 check(html.indexOf("v2.2.0") >= 0);
 check(html.indexOf("v2.1.0") >= 0);
 check(html.indexOf("Dec 2026") >= 0);
@@ -70,7 +78,7 @@ check(html.indexOf("<script") < 0);
 check(html.indexOf("Updates / What's New") < 0);
 
 var sw = read("sw.js");
-check(sw.indexOf('CACHE = "trackclock-v2.2.1"') >= 0, "service worker cache is v2.2.1");
+check(sw.indexOf('CACHE = "trackclock-v2.2.2"') >= 0, "service worker cache is v2.2.2");
 check(sw.indexOf("self.skipWaiting()") >= 0);
 check(sw.indexOf("self.clients.claim()") >= 0);
 check(sw.indexOf('cache: "no-cache"') >= 0, "HTML/CSS/JS fetch uses no-cache");
@@ -83,6 +91,12 @@ check(app.indexOf("controllerchange") >= 0);
 check(app.indexOf("reg.update()") >= 0);
 check(app.indexOf('view === "updates"') >= 0);
 check(app.indexOf("Updates / What\\'s New") >= 0, "Updates page heading stays");
+check(app.indexOf("We\\'d love to hear your ideas") >= 0, "Updates page has the Feedback heading");
+check(app.indexOf("Send Feedback") >= 0);
+check(app.indexOf("Copy Email") >= 0);
+check(app.indexOf("updates-feedback-topic") >= 0);
+check(app.indexOf("Rulebook Suggestion") >= 0);
+check(app.indexOf("updatesFeedbackCard()") >= 0);
 check(app.indexOf("teamsters-dismiss") < 0);
 check(app.indexOf("whats-new-dismiss") < 0);
 check(app.indexOf("paintTeamstersBanner") < 0);
@@ -106,9 +120,14 @@ check(css.indexOf(".teamsters-banner") < 0);
 check(css.indexOf(".whats-new-pill") < 0);
 check(css.indexOf(".whats-new-banner") < 0);
 check(css.indexOf(".updates-list") >= 0);
+check(css.indexOf(".updates-feedback") >= 0);
+check(css.indexOf("--ink:#111111") >= 0);
+check(css.indexOf("--amber:#c8102e") >= 0);
 
 var feedback = read("feedback.js");
-check(feedback.indexOf('APP_VERSION = "2.2.1"') >= 0);
+check(feedback.indexOf('APP_VERSION = "2.2.2"') >= 0);
+check(feedback.indexOf("Rulebook Suggestion") >= 0);
+check(feedback.indexOf("[TrackClock Feedback]") >= 0);
 
 var root = path.join(__dirname, "..");
 walk(root, []).forEach(function (file) {

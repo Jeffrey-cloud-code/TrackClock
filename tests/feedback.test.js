@@ -19,16 +19,31 @@ function eq(actual, expected, msg) {
   passed++;
 }
 
-eq(F.APP_VERSION, "2.2.1");
+eq(F.APP_VERSION, "2.2.2");
 eq(F.CATEGORIES.length, 4);
 eq(F.CATEGORIES[0].label, "Feature Idea");
 eq(F.CATEGORIES[1].label, "Rulebook Request");
 eq(F.CATEGORIES[2].label, "Bug Report");
 eq(F.CATEGORIES[3].label, "General Feedback");
+eq(F.UPDATES_TOPICS.length, 4);
+eq(F.UPDATES_TOPICS[0].label, "Feature Idea");
+eq(F.UPDATES_TOPICS[1].label, "Bug Report");
+eq(F.UPDATES_TOPICS[2].label, "Rulebook Suggestion");
+eq(F.UPDATES_TOPICS[3].label, "General Feedback");
 eq(F.hasEndpoint(), false, "no form endpoint is hardcoded");
 eq(F.contactEmail(), "contact.ironwellworks@gmail.com");
 check(F.mailtoHref("Hi", "Body").indexOf("mailto:contact.ironwellworks@gmail.com?") === 0);
 eq(F.FEEDBACK_ENDPOINT, "");
+eq(F.updatesMailSubject("bug"), "[TrackClock Feedback] Bug Report");
+eq(F.updatesMailSubject("rulebook"), "[TrackClock Feedback] Rulebook Suggestion");
+eq(F.updatesMailSubject("nope"), "[TrackClock Feedback] Feature Idea");
+check(F.updatesMailBody("Please add a dark cab mode.").indexOf("Please add a dark cab mode.") === 0);
+check(F.updatesMailBody("Please add a dark cab mode.").indexOf("App version: v2.2.2") >= 0);
+check(F.updatesMailtoHref("feature", "Need a rest timer.").indexOf("mailto:contact.ironwellworks@gmail.com?") === 0);
+check(decodeURIComponent(F.updatesMailtoHref("feature", "Need a rest timer.")).indexOf("[TrackClock Feedback] Feature Idea") >= 0);
+check(decodeURIComponent(F.updatesMailtoHref("feature", "Need a rest timer.")).indexOf("Need a rest timer.") >= 0);
+check(decodeURIComponent(F.updatesMailtoHref("feature", "Need a rest timer.")).indexOf("v2.2.2") >= 0);
+eq(F.containsPrivateTripData(F.updatesMailBody("Need a rest timer.")), false);
 
 var empty = F.validate({ category: "feature", message: "   " });
 eq(empty.ok, false);
@@ -51,7 +66,7 @@ var unknown = F.validate({ category: "nope", message: "Hello there" });
 eq(unknown.category, "feature", "unknown category falls back to Feature Idea");
 
 var ctx = F.contextFrom({ rulebook: "United States — FRA Hours of Service (49 CFR Part 228)" });
-eq(ctx.appVersion, "2.2.1");
+eq(ctx.appVersion, "2.2.2");
 eq(ctx.appDate, "2026-12-27");
 eq(ctx.rulebook, "United States — FRA Hours of Service (49 CFR Part 228)");
 eq(F.contextFrom({}).rulebook, "Canada DRPR");
@@ -65,7 +80,7 @@ check(body.indexOf("**Category:** Rulebook Request") >= 0);
 check(body.indexOf("Please add the prairie short-turn rest rule.") >= 0);
 check(body.indexOf("**Contact (optional):** Alex") >= 0);
 check(body.indexOf("Rulebook: United States — FRA Hours of Service (49 CFR Part 228)") >= 0);
-check(body.indexOf("App: TrackClock 2.2.1 (2026-12-27)") >= 0);
+check(body.indexOf("App: TrackClock 2.2.2 (2026-12-27)") >= 0);
 check(body.indexOf("Trip logs and personal Time Book data are not included.") >= 0);
 eq(F.containsPrivateTripData(body), false);
 
@@ -90,7 +105,7 @@ eq(data.category, "Rulebook Request");
 eq(data.message, parsed.message);
 eq(data.contact, "Alex");
 eq(data.rulebook, ctx.rulebook);
-eq(data.appVersion, "2.2.1");
+eq(data.appVersion, "2.2.2");
 check(data._subject.indexOf("TrackClock:") === 0);
 eq(data.access_key, undefined, "Web3Forms key stays unset by default");
 eq(Object.keys(data).sort().join(","), "_subject,appDate,appVersion,category,contact,message,rulebook");

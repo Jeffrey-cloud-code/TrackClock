@@ -14,7 +14,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "2.2.1";
+  var APP_VERSION = "2.2.2";
   var APP_DATE = "2026-12-27";
   var REPO_ISSUES_NEW = "https://github.com/Jeffrey-cloud-code/TrackClock/issues/new";
   var FEEDBACK_ENDPOINT = "";
@@ -31,6 +31,13 @@
     { id: "general", label: "General Feedback" }
   ];
 
+  var UPDATES_TOPICS = [
+    { id: "feature", label: "Feature Idea" },
+    { id: "bug", label: "Bug Report" },
+    { id: "rulebook", label: "Rulebook Suggestion" },
+    { id: "general", label: "General Feedback" }
+  ];
+
   function trim(s) { return String(s == null ? "" : s).trim(); }
 
   function categoryById(id) {
@@ -39,6 +46,27 @@
       if (CATEGORIES[i].id === id) return CATEGORIES[i];
     }
     return CATEGORIES[0];
+  }
+
+  function updatesTopicById(id) {
+    id = trim(id);
+    for (var i = 0; i < UPDATES_TOPICS.length; i++) {
+      if (UPDATES_TOPICS[i].id === id) return UPDATES_TOPICS[i];
+    }
+    return UPDATES_TOPICS[0];
+  }
+
+  function updatesMailSubject(topicId) {
+    return "[TrackClock Feedback] " + updatesTopicById(topicId).label;
+  }
+
+  function updatesMailBody(message) {
+    var note = trim(message);
+    return (note ? note + "\n\n" : "") + "App version: v" + APP_VERSION;
+  }
+
+  function updatesMailtoHref(topicId, message) {
+    return mailtoHref(updatesMailSubject(topicId), updatesMailBody(message));
   }
 
   function hasEndpoint() { return !!trim(FEEDBACK_ENDPOINT); }
@@ -140,8 +168,13 @@
     REPO_ISSUES_NEW: REPO_ISSUES_NEW,
     FEEDBACK_ENDPOINT: FEEDBACK_ENDPOINT,
     CATEGORIES: CATEGORIES,
+    UPDATES_TOPICS: UPDATES_TOPICS,
     MAX_MESSAGE: MAX_MESSAGE,
     categoryById: categoryById,
+    updatesTopicById: updatesTopicById,
+    updatesMailSubject: updatesMailSubject,
+    updatesMailBody: updatesMailBody,
+    updatesMailtoHref: updatesMailtoHref,
     hasEndpoint: hasEndpoint,
     contactEmail: contactEmail,
     mailtoHref: mailtoHref,
