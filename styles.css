@@ -385,7 +385,7 @@ input[type=checkbox],input[type=radio]{width:22px;max-width:22px;min-width:22px;
 
 /* Install / Add to Home Screen */
 .top-actions{display:flex;align-items:center;gap:8px}
-.topbar:has(.install-menu:not([hidden])) .tagline{display:none}
+.topbar:has(.install-menu:not([hidden])) .tagline{display:block}
 .install-menu{background:transparent;border:1.5px solid var(--amber);color:var(--amber);border-radius:8px;padding:6px 8px;font-size:12px;font-weight:800;letter-spacing:.3px;cursor:pointer;min-height:36px}
 .install-menu[hidden]{display:none !important}
 .install-banner{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:10px 14px;background:#111111;color:#ffffff;border-bottom:6px solid var(--amber)}
@@ -449,4 +449,7 @@ input[type=checkbox],input[type=radio]{width:22px;max-width:22px;min-width:22px;
 .over10-loss{margin-top:8px;padding:8px 10px;border:1px solid #d9d9d9;border-radius:8px;background:#f3f3f3;color:#111111}
 .over10-loss summary{cursor:pointer;font-weight:800}
 #over10-modal .modal{max-width:620px}
-.over10-refresh{margin-left:auto}
+.btn.secondary.over10-refresh,.over10-refresh{margin-left:auto;color:#ffffff !important;border-color:#ffffff;background:transparent}
+.over10-pending a,.over10-won a,.tcard.over10-pending a,.tcard.over10-won a,.ledger tr.over10-pending a,.ledger tr.over10-won a{color:#ffffff;font-weight:800}
+.over10-pending .btn.secondary,.over10-won .btn.secondary,.tcard.over10-pending .btn.secondary,.tcard.over10-won .btn.secondary,
+.over10-pending .btn.danger,.over10-won .btn.danger,.tcard.over10-pending .btn.danger,.tcard.over10-won .btn.danger{color:#ffffff;border-color:#ffffff}

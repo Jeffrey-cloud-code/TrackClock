@@ -2125,12 +2125,18 @@
     if (entry.viewed) h += ' <span class="over10-badge viewed">Viewed</span>';
     return h;
   }
+  function fmtStamp(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString();
+  }
   function over10Meta(entry) {
     if (!entry || !entry.ticketId) return "";
     var h = '<div class="over10-meta">';
     h += "<span>Ticket <b>" + esc(entry.ticketId) + "</b></span>";
-    if (entry.suppliedAt) h += "<span>Supplied " + esc(entry.suppliedAt) + "</span>";
-    if (entry.viewed) h += "<span>Viewed by Union Rep" + (entry.viewedAt ? " · " + esc(entry.viewedAt) : "") + "</span>";
+    if (entry.suppliedAt) h += "<span>Supplied " + esc(fmtStamp(entry.suppliedAt)) + "</span>";
+    if (entry.viewed) h += "<span>Viewed by Union Rep" + (entry.viewedAt ? " · " + esc(fmtStamp(entry.viewedAt)) : "") + "</span>";
     if (entry.repComments) h += "<span>Rep comments: " + esc(entry.repComments) + "</span>";
     h += "</div>";
     if (entry.status === "lost" && entry.lossStatement) {
