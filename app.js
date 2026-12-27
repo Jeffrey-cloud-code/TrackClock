@@ -1,7 +1,7 @@
 /* TrackClock UI. All data stays in this browser (localStorage). */
 (function () {
   "use strict";
-  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall, F = window.RRCFeedback, O = window.TCOver10, U = window.TCUpdates;
+  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall, F = window.RRCFeedback, O = window.TCOver10, U = window.TCUpdates, A = window.TCAlerts;
   var KEY = "trackclock.v1";
   var LEGACY_KEY = "railrestcrew.v1";
   var OVER10_KEY = "trackclock.over10.v1";
@@ -14,7 +14,7 @@
     auMaxDuty: "", auRestHome: "", auRestAway: "", nzMaxDuty: "", nzRestHome: "", nzRestAway: "",
     distanceUnit: "auto",
     craMealsVisible: "auto", craMealRate: 23, craDeductionPct: 50, craReimbursement: "",
-    clearTrackInboxKey: "", clearTrackDeskKey: ""
+    clearTrackInboxKey: "", clearTrackDeskKey: "", milesOffCurrent: "", courtesyCall: false
   };
   var DESK_KEY_STORE = (O && O.DESK_KEY_STORAGE) || "trackclock.deskKey";
   var RAILROAD_OPTIONS = ["CPKC", "CN", "VIA Rail", "BNSF", "Union Pacific (UP)", "CSX", "Norfolk Southern (NS)", "Amtrak", "Network Rail", "Aurizon", "Pacific National", "KiwiRail"];
@@ -30,7 +30,7 @@
   var state = { trips: [], settings: Object.assign({}, DEFAULT_SETTINGS), crewRoster: [], craManualTrips: [], craOverrides: {}, over10Log: [] };
   var over10Ui = { tripId: "", draft: null, editing: false, status: "", openUrl: "" };
   var deferredInstall = null;
-  var view = "now";
+  var view = "welcome";
   var editingId = null;
   var filters = { q: "", shortOnly: false };
   var draft = null;
@@ -41,6 +41,11 @@
   var updatesFeedbackError = "";
   var updatesEmailCopied = false;
   var updatesEmailCopyTimer = null;
+  var shareCopied = false;
+  var shareCopyTimer = null;
+  var milesOffDraft = "";
+  var milesCalcAmount = "";
+  var updateCheck = { kind: "", text: "", latest: false };
 
   // ---------- storage ----------
   function load() {
@@ -415,6 +420,363 @@
     return h;
   }
 
+  function welcomeHeroArt() {
+    return '<div class="welcome-art" aria-hidden="true"><svg viewBox="0 0 360 150" role="img">' +
+      '<defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a22"/><stop offset="1" stop-color="#1b1714"/></linearGradient>' +
+      '<radialGradient id="lamp" cx="50%" cy="40%" r="50%"><stop offset="0" stop-color="#f3c77a" stop-opacity=".95"/><stop offset="1" stop-color="#e0a14a" stop-opacity="0"/></radialGradient></defs>' +
+      '<rect width="360" height="150" rx="16" fill="url(#dusk)"/>' +
+      '<circle cx="292" cy="38" r="34" fill="url(#lamp)"/>' +
+      '<circle cx="292" cy="38" r="10" fill="#f6efe4"/>' +
+      '<path d="M0 108 C70 96, 120 118, 180 108 C240 98, 290 118, 360 104 L360 150 L0 150 Z" fill="#2a211b"/>' +
+      '<path d="M18 128 H342" stroke="#e0a14a" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M18 140 H342" stroke="#c4843a" stroke-width="3" stroke-linecap="round"/>' +
+      '<g stroke="#8a7058" stroke-width="3">' +
+      '<path d="M40 122 V146"/><path d="M78 122 V146"/><path d="M116 122 V146"/><path d="M154 122 V146"/><path d="M192 122 V146"/><path d="M230 122 V146"/><path d="M268 122 V146"/><path d="M306 122 V146"/>' +
+      '</g>' +
+      '<g transform="translate(58 34)">' +
+      '<circle cx="28" cy="28" r="24" fill="#2a241f" stroke="#e0a14a" stroke-width="3"/>' +
+      '<circle cx="28" cy="28" r="3" fill="#e0a14a"/>' +
+      '<path d="M28 28 L28 14" stroke="#f6efe4" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<path d="M28 28 L40 34" stroke="#f6efe4" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<rect x="24" y="2" width="8" height="6" rx="2" fill="#e0a14a"/>' +
+      '</g></svg></div>';
+  }
+  function toolIcon(kind) {
+    var paths = {
+      call: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8 v4 l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+      miles: '<path d="M4 16 H20 M6 16 V10 M12 16 V7 M18 16 V12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+      alert: '<path d="M12 4 L20 18 H4 Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10 v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+      book: '<path d="M6 5 h9 a3 3 0 0 1 3 3 v11 H9 a3 3 0 0 0-3 3 Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 5 v14" stroke="currentColor" stroke-width="1.8"/>',
+      update: '<path d="M12 5 v8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 10.5 L12 14 l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M6 18 h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+      help: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 9.5 a2.5 2.5 0 1 1 3.4 2.3 c-.8.4-1.4 1-1.4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1" fill="currentColor"/>'
+    };
+    return '<svg class="tool-ico" viewBox="0 0 24 24" aria-hidden="true">' + (paths[kind] || paths.help) + "</svg>";
+  }
+  function renderWelcome() {
+    var unread = A ? A.unreadAlerts(currentAlerts(), localStorage).length : 0;
+    return welcomeHeroArt() +
+      '<section class="hero welcome-hero"><div class="label">Welcome to TrackClock</div>' +
+      '<div class="big">Duty, rest, and miles in one pocket logbook</div>' +
+      '<div class="sub">TrackClock helps rail crews log trips, watch rest and duty limits, see a post-book-off call figure, count 48-hour miles, and get DRPR and TCRC heads-ups. Trip logs stay on this phone.</div>' +
+      '<div class="actions"><button type="button" class="btn amber" data-view="now">Open Status</button>' +
+      '<button type="button" class="btn secondary" style="color:#ffffff;border-color:#ffffff" data-view="utility">Open Utility</button></div></section>' +
+      '<div class="card"><h2>What TrackClock does</h2>' +
+      '<ul class="updates-list">' +
+      "<li>Rest and duty tracking against the rulebook you pick. Canada DRPR is the default.</li>" +
+      "<li>Post-book-off Call Figure with Rest Up Time, call-time presets, and an optional 30-min courtesy call.</li>" +
+      "<li>48-Hour Miles Calculator for 1,075 / 2,150 / 3,225 chargeable miles.</li>" +
+      "<li>DRPR and TCRC alerts when duty, rest, or mileage rest is approaching.</li>" +
+      "<li>Collective agreement and award references in the Utility tab.</li>" +
+      "</ul>" +
+      (unread ? '<p class="small"><b>' + unread + " unread alert" + (unread === 1 ? "" : "s") + '</b> in Utility.</p>' : "") +
+      '<div class="actions"><button type="button" class="btn" data-view="now">Open the main tracker</button>' +
+      '<button type="button" class="btn secondary" data-view="utility">Open Utility tools</button></div></div>' +
+      shareCard() +
+      '<div class="card" id="welcome-install-card"><h2>Add to Home Screen</h2>' +
+      '<p class="small" style="margin-top:0">Install TrackClock so it opens like an app and works offline.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn amber" data-action="install-open">Add to Home Screen</button></div></div>' +
+      disclaimer();
+  }
+  function utilityCallFigure() {
+    var st = E.status(state.trips, nowZ(), state.settings);
+    var card = callFigureCard(st);
+    if (card) return card;
+    return '<section class="card tool-card" id="call-figure-card"><h2>' + toolIcon("call") + 'Call Figure after book-off</h2>' +
+      '<p class="small" style="margin:0">After you tie up, this card shows Rest Up Time, Earliest Call Figure, call-time presets, and the optional 30-min courtesy call.</p></section>';
+  }
+  function renderUtility() {
+    var alerts = currentAlerts();
+    if (A) A.markSeen(alerts, localStorage);
+    var list = alerts.length
+      ? alerts.map(function (a) {
+          return '<article class="alert-row ' + esc(a.level || "") + '"><h3>' + esc(a.title) + "</h3><p>" + esc(a.body) + "</p></article>";
+        }).join("")
+      : '<p class="empty" style="padding:12px 0">No duty, rest, or miles-off heads-ups right now.</p>';
+    var meals = E.craMealsVisible(state.settings)
+      ? '<div class="card"><h2>CRA Meals</h2><p class="small" style="margin-top:0">Canadian TL2 meal estimates stay available here so the main tracker stays uncluttered.</p>' +
+        '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="cra">Open CRA Meals</button></div></div>'
+      : "";
+    return '<div class="card"><h2>Utility</h2>' +
+      '<p class="small" style="margin-top:0">Crew tools and calculators in one place. Status stays focused on the live duty and rest picture.</p></div>' +
+      utilityCallFigure() +
+      milesCalcCard() +
+      milesExplainCard() +
+      '<div class="card tool-card" id="utility-alerts"><h2>' + toolIcon("alert") + 'Crew Alert Center</h2>' + list + "</div>" +
+      agreementLibraryCard() +
+      updateCheckCard() +
+      helpCard() +
+      shareCard() +
+      installGuideCard() +
+      meals +
+      '<div class="card"><h2>Rules</h2><p class="small" style="margin-top:0">Plain summary of the active rulebook.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="rules">Open Rules</button></div></div>' +
+      disclaimer();
+  }
+
+  function currentMilesOff() {
+    if (milesOffDraft !== "") return milesOffDraft;
+    return state.settings.milesOffCurrent;
+  }
+  function currentAlerts() {
+    if (!A) return [];
+    var st = E.status(state.trips, nowZ(), state.settings);
+    return A.buildAlerts(st, currentMilesOff());
+  }
+  function paintAlertsBadge() {
+    var badge = $("#alerts-badge");
+    var btn = $("#alerts-menu");
+    if (!badge || !A) return;
+    var unread = A.unreadAlerts(currentAlerts(), localStorage).length;
+    badge.hidden = unread < 1;
+    badge.textContent = unread > 9 ? "9+" : String(unread);
+    if (btn) btn.classList.toggle("has-unread", unread > 0);
+  }
+  function alertsStatusCard() {
+    var alerts = currentAlerts();
+    var unread = A ? A.unreadAlerts(alerts, localStorage).length : 0;
+    var miles = A ? A.milesOffStatus(currentMilesOff()) : null;
+    return '<div class="card" id="alerts-status-card"><h2>Message / Alert Center' +
+      (unread ? ' <span class="pill warn">' + unread + " new</span>" : "") + "</h2>" +
+      '<p class="small" style="margin-top:0">' +
+      (alerts.length
+        ? alerts.length + " heads-up" + (alerts.length === 1 ? "" : "s") + " for duty, rest, or miles off."
+        : "No duty, rest, or miles-off heads-ups right now.") +
+      (miles ? " " + esc(miles.text) : "") + "</p>" +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="alerts">Open Message Center</button></div></div>';
+  }
+  function restBookedLabel(st) {
+    var trip = st && st.lastTrip;
+    if (!trip) return "No rest booked yet";
+    var booked = trip.bookedRest;
+    var term = termLabel(trip.terminalType);
+    if (booked != null && Number(booked) >= 48) return "48-hour mileage rest · " + term;
+    if (booked != null && Number(booked) > 0) return dur(booked) + " booked · " + term;
+    if (trip.terminalType === "away") return "Mandatory rest at AFHT (about 10 h)";
+    if (trip.terminalType === "home-remote") return "Mandatory rest at remote home";
+    return "Mandatory rest at Home Terminal (about 12 h)";
+  }
+  function selectedCallMinutes(st) {
+    var saved = state.settings.callLeadMinutes;
+    if (saved !== "" && saved != null && isFinite(Number(saved)) && Number(saved) >= 0) return Number(saved);
+    var term = st && st.lastTrip ? st.lastTrip.terminalType : "";
+    return A ? A.suggestedCallMinutes(term) : (term === "away" ? 90 : 120);
+  }
+  function callFigureCard(st) {
+    if (!st || !st.lastTrip || (st.state !== "resting" && st.state !== "available" && st.state !== "limbo")) return "";
+    var callMins = selectedCallMinutes(st);
+    var courtesy = !!state.settings.courtesyCall;
+    var lead = A ? A.callLeadTotal(callMins, courtesy) : callMins + (courtesy ? 30 : 0);
+    var callAt = st.available ? new Date(st.available.getTime() - lead * 60000) : st.earliestCall;
+    var presets = (A && A.CALL_PRESETS) || [];
+    var chips = presets.map(function (p) {
+      return '<button type="button" class="crew-chip' + (Number(callMins) === p.minutes ? " on" : "") + '" data-action="call-preset" data-minutes="' + p.minutes + '">' + esc(p.label) + "</button>";
+    }).join("");
+    return '<section class="card tool-card" id="call-figure-card"><h2>' + toolIcon("call") + 'Call Figure after book-off</h2>' +
+      '<div class="miles-off-grid">' +
+      '<div class="hw-cell"><div class="k">Earliest Call Figure</div><div class="v">' + clock(callAt) + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Rest Up Time</div><div class="v">' + clock(st.restUp) + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Available</div><div class="v">' + clock(st.available) + "</div></div></div>" +
+      '<p class="small" style="margin:10px 0 0"><b>Rest booked:</b> ' + esc(restBookedLabel(st)) + ". Tied up " + clock(st.offDutyAt) + ".</p>" +
+      '<p class="small" style="margin:8px 0 0">Call time is the notice before you are available. <b>Articles 57.01 (LE) &amp; 80.01 (CTY) / 2025 Kaplan Award</b>: at least a 90-minute call at the AFHT and at least a 2-hour call at the Home Terminal. The 2018 MOS also covers 30-min courtesy calls. Local terminals can use 2.5, 3.5, or 4 hr.</p>' +
+      '<div class="crew-suggest" style="margin-top:10px">' + chips + "</div>" +
+      '<form id="call-figure-form" autocomplete="off">' +
+      '<div class="field" style="margin-top:10px"><label for="callLeadMinutesLive">Custom call time (minutes)</label>' +
+      '<input type="number" id="callLeadMinutesLive" name="callLeadMinutes" min="0" max="720" step="5" inputmode="numeric" value="' + esc(String(callMins)) + '"></div>' +
+      '<label class="check" style="margin-top:8px"><input type="checkbox" id="courtesyCall" name="courtesyCall"' + (courtesy ? " checked" : "") + '> 30-min courtesy call</label>' +
+      '<div class="actions"><button type="submit" class="btn amber">Save call time</button></div></form>' +
+      '<p class="small muted" style="margin-bottom:0">Earliest Call Figure = Available minus call time' + (courtesy ? " and the 30-min courtesy call" : "") + ". After tie-up you usually have 60 minutes to revise the rest you booked. Always check local terminal rules.</p></section>";
+  }
+  function milesExplainCard() {
+    return '<section class="card" id="miles-explain-card"><h2>48-Hour Miles &amp; Rest Explained</h2>' +
+      '<p class="small" style="margin-top:0">Chargeable miles are the miles that count toward your 48-hour personal rest. On unassigned road service and spareboards, you earn that 48 when you tie up at the Home Terminal after <b>1,075</b>, <b>2,150</b>, or <b>3,225 chargeable miles</b> in the mileage period. The 48 hours is meant to cover two consecutive nights.</p>' +
+      '<p class="small">Road trips usually add the actual trip miles. Some yard or road-switcher starts add a set mile amount. After you book off, you normally have 60 minutes to revise the rest you took.</p>' +
+      '<p class="small muted" style="margin-bottom:0"><b>Article 18.20 (Extended Home Terminal Mileage Rest)</b>: 1,075 / 2,150 / 3,225 chargeable miles, with a 60-minute window after tie-up to revise rest. Always check your local terminal rules and collective agreement.</p></section>';
+  }
+  function milesCalcCard() {
+    var miles = A ? A.milesOffStatus(currentMilesOff()) : { miles: 0, remaining: 1075, next: 1075, level: "ok", text: "" };
+    var progress = A ? A.milesProgress(currentMilesOff()) : { pct: 0 };
+    var bookMiles = A ? A.tripMilesTotal(state.trips) : 0;
+    var recent = E.sortTrips(state.trips).filter(function (t) { return t.miles; }).slice(-4).reverse();
+    var pill = miles.level === "over" ? "over" : miles.level === "warn" ? "warn" : "ok";
+    var label = miles.level === "over" ? "48-hour rest earned" : miles.level === "warn" ? "Approaching" : "On track";
+    var tripBtns = recent.map(function (t) {
+      return '<button type="button" class="btn secondary small" data-action="miles-calc-add-trip" data-miles="' + esc(String(t.miles)) + '">Add ' + esc(String(t.miles)) + " mi" + (t.train ? " · " + esc(t.train) : "") + "</button>";
+    }).join("");
+    return '<section class="card tool-card" id="miles-calc-card"><h2>' + toolIcon("miles") + '48-Hour Miles Calculator <span class="pill ' + pill + '">' + label + "</span></h2>" +
+      '<p class="small" style="margin-top:0">Use this as a regular miles calculator. Enter current period miles, then add or subtract a trip or any custom mile amount. The total and the miles left to your next 48-hour rest update right away. Cited from <b>Article 18.20 (Extended Home Terminal Mileage Rest)</b>: 1,075 / 2,150 / 3,225 chargeable miles, and 60 minutes after tie-up to revise rest.</p>' +
+      '<div class="miles-off-grid">' +
+      '<div class="hw-cell"><div class="k">Quick total</div><div class="v" id="miles-calc-total">' + esc(String(miles.miles || 0)) + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Miles left</div><div class="v" id="miles-calc-left">' + esc(String(miles.remaining)) + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Next 48-hour rest</div><div class="v" id="miles-calc-next">' + esc(String(miles.next || 1075)) + "</div></div></div>" +
+      '<div class="bar ' + (miles.level === "ok" ? "" : miles.level) + '" style="margin-top:10px"><i id="miles-calc-bar" style="width:' + progress.pct + '%"></i></div>' +
+      '<p class="small" id="miles-calc-status" style="margin:8px 0 0">' + esc(miles.text) + "</p>" +
+      '<form id="miles-calc-form" autocomplete="off">' +
+      '<div class="field" style="margin-top:10px"><label for="milesOffCurrent">Current period miles</label>' +
+      '<input type="number" id="milesOffCurrent" name="milesOffCurrent" min="0" step="0.1" inputmode="decimal" value="' + esc(currentMilesOff() === "" || currentMilesOff() == null ? "" : currentMilesOff()) + '" placeholder="e.g. 920"></div>' +
+      '<div class="field" style="margin-top:10px"><label for="milesCalcAmount">Trip or custom miles</label>' +
+      '<input type="number" id="milesCalcAmount" name="milesCalcAmount" min="0" step="0.1" inputmode="decimal" value="' + esc(milesCalcAmount) + '" placeholder="e.g. 140"></div>' +
+      '<div class="actions">' +
+      '<button type="button" class="btn amber" data-action="miles-calc-add">Add miles</button>' +
+      '<button type="button" class="btn secondary" data-action="miles-calc-subtract">Subtract miles</button>' +
+      '<button type="submit" class="btn secondary">Save total</button>' +
+      (bookMiles ? '<button type="button" class="btn secondary" data-action="miles-off-from-book">Use Time Book miles (' + esc(String(bookMiles)) + ")</button>" : "") +
+      '<button type="button" class="btn secondary" data-action="miles-off-reset">Reset period miles</button>' +
+      "</div>" +
+      (tripBtns ? '<div class="actions" style="margin-top:8px">' + tripBtns + "</div>" : "") +
+      "</form></section>";
+  }
+  function agreementLibraryCard() {
+    var groups = (A && A.AGREEMENT_LIBRARY) || [];
+    var tabs = groups.map(function (g) {
+      var items = (g.links || []).map(function (link) {
+        return '<li><a href="' + esc(link.href) + '" target="_blank" rel="noopener noreferrer">' + esc(link.label) + "</a></li>";
+      }).join("");
+      return '<details class="agree-tab"><summary>' + esc(g.title) + '</summary><ul class="agree-links">' + items + "</ul></details>";
+    }).join("");
+    return '<section class="card tool-card" id="agreement-library"><h2>' + toolIcon("book") + 'Collective Agreement &amp; Awards Library</h2>' +
+      '<p class="small" style="margin-top:0">Open a tab for the source documents. Links open in a new tab. TrackClock is unofficial — always check the current agreement and local terminal rules.</p>' +
+      tabs + "</section>";
+  }
+  function milesRestArea() {
+    return milesCalcCard() + milesExplainCard() + agreementLibraryCard();
+  }
+  function renderAlerts() {
+    var alerts = currentAlerts();
+    if (A) A.markSeen(alerts, localStorage);
+    var list = alerts.length
+      ? alerts.map(function (a) {
+          return '<article class="alert-row ' + esc(a.level || "") + '"><h3>' + esc(a.title) + "</h3><p>" + esc(a.body) + "</p></article>";
+        }).join("")
+      : '<p class="empty" style="padding:12px 0">No duty, rest, or miles-off heads-ups right now. Log trips and keep your miles current so TrackClock can warn you early.</p>';
+    var st = E.status(state.trips, nowZ(), state.settings);
+    return '<div class="card"><h2>Message / Alert Center</h2>' +
+      '<p class="small" style="margin-top:0">Clear heads-ups when you are approaching DRPR duty or rest limits, or approaching a 48-hour mileage rest at 1,075, 2,150, or 3,225 chargeable miles. These notes stay on this device.</p></div>' +
+      callFigureCard(st) +
+      milesRestArea() +
+      '<div class="card"><h2>Heads-ups</h2>' + list + "</div>" +
+      disclaimer();
+  }
+  function shareCard() {
+    var url = A ? A.SHARE_URL : "https://jeffrey-cloud-code.github.io/TrackClock/";
+    var copyLabel = shareCopied ? "Copied!" : "Copy Link";
+    return '<div class="card" id="share-card"><h2>Share TrackClock</h2>' +
+      '<p class="small" style="margin-top:0">Share this free logbook with fellow crew members. One tap copies the live link, or use Share if your phone offers it.</p>' +
+      '<p class="share-url"><a href="' + esc(url) + '">' + esc(url) + "</a></p>" +
+      '<div class="actions" style="margin-top:0">' +
+      '<button type="button" class="btn amber" id="share-copy-link" data-action="share-copy">' + copyLabel + "</button>" +
+      '<button type="button" class="btn secondary" data-action="share-native">Share</button>' +
+      "</div></div>";
+  }
+  function installGuideCard() {
+    return '<div class="card" id="install-guide-card"><h2>Install on Your Phone (Add to Home Screen)</h2>' +
+      '<p class="small" style="margin-top:0">There is no app-store download. Add TrackClock to your home screen and it opens like an app.</p>' +
+      "<h3>iPhone · Safari</h3><ol class=\"install-steps\"><li>Open <b>https://jeffrey-cloud-code.github.io/TrackClock/</b> in Safari.</li><li>Tap the Share icon at the bottom of the screen.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li></ol>" +
+      "<h3>Android · Chrome</h3><ol class=\"install-steps\"><li>Open <b>https://jeffrey-cloud-code.github.io/TrackClock/</b> in Chrome.</li><li>Tap the Chrome menu (three dots) at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol></div>";
+  }
+  function olderVersionNotice() {
+    return '<div class="card older-version-notice" id="older-version-notice"><h2>Using an older TrackClock?</h2>' +
+      '<p class="small" style="margin-top:0">If your home-screen icon still opens an older version, remove that old icon, open <a href="https://jeffrey-cloud-code.github.io/TrackClock/">https://jeffrey-cloud-code.github.io/TrackClock/</a> in your browser, and add TrackClock to your home screen again. That is the clean way to pick up the latest updates.</p></div>';
+  }
+  function helpCard() {
+    var mail = A ? A.helpMailto("") : "mailto:contact.ironwellworks@gmail.com?subject=" + encodeURIComponent("[TrackClock] Technical Difficulty / Help");
+    return '<div class="card tool-card" id="help-card"><h2>' + toolIcon("help") + 'Help / Report a Technical Difficulty</h2>' +
+      '<p class="small" style="margin-top:0">If something in TrackClock is broken or confusing, email Ironwell Works. Trip logs are never attached.</p>' +
+      '<div class="actions" style="margin-top:0"><a class="btn amber" id="help-mail" href="' + esc(mail) + '">Help / Report a Technical Difficulty</a></div>' +
+      '<p class="small muted" style="margin-bottom:0">Opens your mail app to contact.ironwellworks@gmail.com.</p></div>';
+  }
+  function renderHelp() {
+    return shareCard() + installGuideCard() + olderVersionNotice() + helpCard() + agreementLibraryCard() + disclaimer();
+  }
+  function copyTextValue(text, onDone, onFail) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(onDone).catch(function () {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          onDone();
+        } catch (e) { onFail(); }
+      });
+    } else {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        onDone();
+      } catch (e) { onFail(); }
+    }
+  }
+  function copyShareLink() {
+    var url = A ? A.SHARE_URL : "https://jeffrey-cloud-code.github.io/TrackClock/";
+    copyTextValue(url, function () {
+      shareCopied = true;
+      var btn = $("#share-copy-link");
+      if (btn) btn.textContent = "Copied!";
+      toast("Link copied");
+      if (shareCopyTimer) clearTimeout(shareCopyTimer);
+      shareCopyTimer = setTimeout(function () {
+        shareCopied = false;
+        var live = $("#share-copy-link");
+        if (live) live.textContent = "Copy Link";
+      }, 1800);
+    }, function () { toast("Could not copy automatically. The link is " + url); });
+  }
+  function shareTrackClock() {
+    var payload = A ? A.sharePayload() : { title: "TrackClock", text: "TrackClock by Ironwell Works", url: "https://jeffrey-cloud-code.github.io/TrackClock/" };
+    if (navigator.share) {
+      navigator.share(payload).catch(function () { copyShareLink(); });
+    } else {
+      copyShareLink();
+    }
+  }
+  function saveMilesOff(value) {
+    var n = value === "" || value == null ? "" : Number(value);
+    if (n !== "" && (!isFinite(n) || n < 0)) { toast("Enter miles as a number, 0 or more."); return; }
+    state.settings.milesOffCurrent = n === "" ? "" : n;
+    milesOffDraft = "";
+    save();
+    toast("Miles saved");
+    render();
+  }
+  function paintMilesCalcLive() {
+    if (!A) return;
+    var miles = A.milesOffStatus(currentMilesOff());
+    var progress = A.milesProgress(currentMilesOff());
+    var total = $("#miles-calc-total");
+    var left = $("#miles-calc-left");
+    var next = $("#miles-calc-next");
+    var bar = $("#miles-calc-bar");
+    var status = $("#miles-calc-status");
+    if (total) total.textContent = String(miles.miles || 0);
+    if (left) left.textContent = String(miles.remaining);
+    if (next) next.textContent = String(miles.next || 1075);
+    if (bar) bar.style.width = progress.pct + "%";
+    if (status) status.textContent = miles.text;
+  }
+  function saveCallTime(minutes, courtesy) {
+    var n = minutes === "" || minutes == null ? "" : Number(minutes);
+    if (n !== "" && (!isFinite(n) || n < 0)) { toast("Enter call time in minutes, 0 or more."); return; }
+    state.settings.callLeadMinutes = n === "" ? "" : String(n);
+    state.settings.courtesyCall = !!courtesy;
+    save();
+    toast("Call time saved");
+    render();
+  }
+  function applyMilesCalc(direction, amount) {
+    var field = $("#milesCalcAmount");
+    var raw = amount != null ? amount : (field ? field.value : milesCalcAmount);
+    if (raw === "" || raw == null) { toast("Enter trip or custom miles first."); return; }
+    var next = A ? A.applyMilesChange(currentMilesOff(), raw, direction) : currentMilesOff();
+    milesCalcAmount = "";
+    saveMilesOff(next);
+  }
+
   // ---------- Claims (v1.7.2) ----------
   function claimsLine(t) {
     return t.claims && t.claims.length ? '<div class="r2 claims-line"><span>Claims: ' + esc(E.claimsText(t.claims)) + '</span></div>' : "";
@@ -694,7 +1056,7 @@
         }).join("") + '</select></div>' : '') +
       (rset.id === "us" ? hmField("limboHours", "Limbo time", d.limboHours, "Waiting for / in deadhead to final release after off duty. Rest starts at final release.") : '') +
       '<div class="field away-only" ' + (d.terminalType === "away" ? "" : "hidden") + '><label for="roomReadyTime">Room ready at away rest (optional)</label>' + timeInput("roomReadyTime", v("roomReadyTime"), "02:15") + '<span class="hint">' + (rset.id === "uk" ? "UK Hidden limits count rest from booking off." : "Away rest starts when the room is available.") + '</span></div>' +
-      hmField("bookedRest", "Rest booked", d.bookedRest, "Optional. For example 24 hrs 0 min at home. Booked rest can make you available later, never earlier.") +
+      hmField("bookedRest", "Rest booked", d.bookedRest, "Optional. For example 10 h at AFHT, 12–24 h at the Home Terminal, or 48 h mileage rest. Booked rest can make you available later, never earlier.") +
       hmField("heldAway", "Held away", d.heldAway, "Time held away from home, in hours and minutes.") +
       field("miles", distWord(), '<input type="number" id="miles" name="miles" step="0.1" min="0" inputmode="decimal" value="' + v("miles") + '">') +
       field("payAmount", "Wage claim amount ($)", '<input type="number" id="payAmount" name="payAmount" step="0.01" min="0" inputmode="decimal" value="' + v("payAmount") + '" placeholder="optional">') +
@@ -708,7 +1070,7 @@
       (editing ? (pendingDelete && pendingDelete.where === "form" && pendingDelete.id === editingId
           ? '<span class="confirm-q">Delete this trip?</span><button type="button" class="btn danger solid" data-action="delete-trip-confirm">Confirm delete</button><button type="button" class="btn secondary" data-action="delete-trip-cancel">Cancel</button>'
           : '<button type="button" class="btn danger" data-action="delete-trip">Delete</button>') : '') + '</div></form>';
-    return h;
+    return h + disclaimer();
   }
   function field(id, label, input, hint, full) {
     return '<div class="field' + (full ? " full" : "") + '"><label for="' + id + '">' + label + '</label>' + input + (hint ? '<span class="hint">' + hint + '</span>' : '') + '</div>';
@@ -1063,10 +1425,99 @@
     }
   }
 
+  function currentAppVersion() {
+    return (U && U.APP_VERSION) || "2.3.0";
+  }
+  function updateCheckCard() {
+    var version = currentAppVersion();
+    var status = "";
+    if (updateCheck.text) {
+      var cls = updateCheck.kind === "error" ? "error" : "notice" + (updateCheck.kind === "ok" ? " info" : "");
+      status = '<div class="' + cls + '" id="update-check-status" role="status">' + esc(updateCheck.text) + "</div>";
+    }
+    var force = updateCheck.latest
+      ? '<div class="actions"><button type="button" class="btn secondary" data-action="force-refresh-app">Force Refresh App</button></div>' +
+        '<p class="small muted" style="margin-bottom:0">If this Home Screen copy still looks old after Force Refresh, remove the old icon and re-add TrackClock from https://jeffrey-cloud-code.github.io/TrackClock/ once.</p>'
+      : "";
+    return '<div class="card tool-card" id="check-updates-card"><h2>' + toolIcon("update") + 'Check for Updates</h2>' +
+      '<p class="small" style="margin-top:0">Tap Check for Updates to look for a newer TrackClock. Installed Home Screen apps should refresh automatically, and this button is the manual check.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn amber" data-action="check-for-updates">Check for Updates</button></div>' +
+      status + force + "</div>";
+  }
+  function clearAppCaches() {
+    if (!window.caches || !caches.keys) return Promise.resolve();
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+    }).catch(function () {});
+  }
+  function activateWaitingWorker(reg) {
+    var worker = reg && (reg.waiting || reg.installing);
+    if (worker && worker.postMessage) {
+      try { worker.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
+    }
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      try { navigator.serviceWorker.controller.postMessage({ type: "SKIP_WAITING" }); } catch (e2) {}
+    }
+  }
+  function reloadForUpdate() {
+    updateCheck = { kind: "", text: "Updating to latest version...", latest: false };
+    if (view === "updates") render();
+    refreshingForUpdate = true;
+    window.location.reload();
+  }
+  function finishLatestCheck() {
+    updateCheck = {
+      kind: "ok",
+      text: "You're on the latest version (v" + currentAppVersion() + ")",
+      latest: true
+    };
+    if (view === "updates") render();
+  }
+  function runUpdateCheck(force) {
+    updateCheck = { kind: "", text: force ? "Updating to latest version..." : "Checking for updates...", latest: false };
+    if (view === "updates") render();
+    var versionUrl = "./version.json?t=" + Date.now();
+    var versionReq = fetch(versionUrl, { cache: "no-store" }).then(function (res) {
+      if (!res.ok) throw new Error("version check failed");
+      return res.json();
+    }).catch(function () { return null; });
+    var swReq = ("serviceWorker" in navigator)
+      ? navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg && reg.update) return reg.update().then(function () { return reg; });
+          return reg;
+        }).catch(function () { return null; })
+      : Promise.resolve(null);
+    Promise.all([versionReq, swReq]).then(function (pair) {
+      var remote = pair[0];
+      var reg = pair[1];
+      var remoteVersion = remote && remote.version ? remote.version : "";
+      var newer = !!(remoteVersion && U && U.isNewerVersion(remoteVersion, currentAppVersion()));
+      var waiting = !!(reg && (reg.waiting || (reg.installing && navigator.serviceWorker.controller)));
+      if (force || newer || waiting) {
+        updateCheck = { kind: "", text: "Updating to latest version...", latest: false };
+        if (view === "updates") render();
+        return clearAppCaches().then(function () {
+          activateWaitingWorker(reg);
+          setTimeout(reloadForUpdate, 400);
+        });
+      }
+      finishLatestCheck();
+    }).catch(function () {
+      if (force) {
+        clearAppCaches().then(reloadForUpdate);
+        return;
+      }
+      updateCheck = { kind: "error", text: "Could not check for updates just now. Try Force Refresh App if this copy looks stuck.", latest: true };
+      if (view === "updates") render();
+    });
+  }
+
   function renderUpdates() {
     if (U) U.markVersionSeen(localStorage);
-    return '<div class="card"><h2>Updates / What\'s New</h2>' +
-      '<p class="small" style="margin-top:0">TrackClock ' + esc(U ? U.APP_VERSION : "2.2.2") + ' by Ironwell Works. When you are online, the app pulls the latest look and fixes automatically.</p></div>' +
+    return updateCheckCard() +
+      '<div class="card"><h2>Updates / What\'s New</h2>' +
+      '<p class="small" style="margin-top:0">TrackClock ' + esc(currentAppVersion()) + ' by Ironwell Works. When you are online, the app pulls the latest look and fixes automatically.</p></div>' +
+      olderVersionNotice() +
       updatesFeedbackCard() +
       (U ? U.changelogHtml(esc) : "") +
       '<p class="small muted">Saved trips, CRA meal logs, crew roster, Over-10 logs, and settings stay on this device across updates.</p>' +
@@ -1168,6 +1619,10 @@
       '<button class="btn danger" data-action="wipe">Delete all trips</button></div>' +
       '<p class="small muted">Example trips are fictional and labelled; remove them any time.</p></div>' +
       feedbackCard() +
+      shareCard() +
+      installGuideCard() +
+      olderVersionNotice() +
+      helpCard() +
       '<div class="card" id="updates-card"><h2>Updates</h2>' +
       '<p class="small" style="margin-top:0">Read the TrackClock changelog, including automatic background updates and the ClearTrack crimson and charcoal refresh.</p>' +
       '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="updates">Open Updates</button></div></div>' +
@@ -1179,11 +1634,13 @@
       '<p class="small" style="margin-top:0">Published by Ironwell Works. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: trip logs stay on your device. Over-10 reports and feedback are sent only if you choose to submit them.</p>' +
       '<p class="small" style="margin-bottom:0"><a href="privacy.html" target="_blank" rel="noopener">Read the full Privacy Policy</a></p></div>' +
       '<div class="card" id="install-card"></div>' +
+      '<div class="actions" style="margin:0 0 14px"><button type="button" class="btn secondary" data-view="help">Open Help, Share &amp; Install</button><button type="button" class="btn secondary" data-view="alerts">Open Message Center</button></div>' +
       disclaimer();
   }
 
   function privacyNote() {
-    return '<p class="disclaimer privacy-note">Published by Ironwell Works. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: trip logs stay on your device. Over-10 reports and feedback are sent only if you choose to submit them. © 2026 Ironwell Works (Ontario BIN 1001862103). All rights reserved.</p>';
+    var line = A && A.FOOTER_LINE ? A.FOOTER_LINE : "Created by Ironwell Works · © 2026 Ironwell Works. All rights reserved.";
+    return '<p class="disclaimer privacy-note">' + esc(line) + '<br>Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: trip logs stay on your device. Over-10 reports and feedback are sent only if you choose to submit them.</p>';
   }
 
   function feedbackRulebookName() {
@@ -1196,7 +1653,10 @@
     return F ? F.contextFrom({ rulebook: feedbackRulebookName() }) : { rulebook: feedbackRulebookName(), appVersion: "", appDate: "" };
   }
   function feedbackFooter() {
-    return '<p class="feedback-cta no-print"><button type="button" class="feedback-link" data-action="feedback-open">We\'d love to hear your feedback</button></p>';
+    var mail = A ? A.helpMailto("") : "mailto:contact.ironwellworks@gmail.com?subject=" + encodeURIComponent("[TrackClock] Technical Difficulty / Help");
+    return '<p class="feedback-cta no-print"><button type="button" class="feedback-link" data-action="feedback-open">We\'d love to hear your feedback</button>' +
+      '<a class="feedback-link" id="footer-help" href="' + esc(mail) + '">Help / Report a Technical Difficulty</a>' +
+      '<button type="button" class="feedback-link" data-view="help">Share &amp; Install</button></p>';
   }
   function feedbackCard() {
     return '<div class="card" id="feedback-card"><h2>We\'d love to hear your feedback</h2>' +
@@ -1205,7 +1665,8 @@
   }
 
   function disclaimer() {
-    return '<p class="disclaimer">TrackClock is an unofficial personal notebook and estimator for rail crews worldwide. It is not affiliated with or endorsed by any railway, regulator or union, and it is not an official timeslip, crew system or clearance to work. Rulebooks are reference presets — always check the official rules, your collective agreement and company system.</p>';
+    var line = A && A.FOOTER_LINE ? A.FOOTER_LINE : "Created by Ironwell Works · © 2026 Ironwell Works. All rights reserved.";
+    return '<p class="disclaimer">' + esc(line) + '<br>TrackClock is an unofficial personal notebook and estimator for rail crews worldwide. It is not affiliated with or endorsed by any railway, regulator or union, and it is not an official timeslip, crew system or clearance to work. Rulebooks are reference presets — always check the official rules, your collective agreement and company system.</p>';
   }
 
   // ---------- demo ----------
@@ -1417,9 +1878,9 @@
     var btn = document.getElementById("nav-cra");
     var nav = document.querySelector(".bottomnav");
     var show = E.craMealsVisible(state.settings);
-    if (btn) btn.hidden = !show;
-    if (nav) nav.classList.toggle("nav-6", !!show);
-    if (!show && view === "cra") view = "settings";
+    if (btn) btn.hidden = true;
+    if (nav) nav.classList.add("nav-6");
+    if (!show && view === "cra") view = "utility";
   }
   function craFormValue(form, ids) {
     for (var i = 0; i < ids.length; i++) {
@@ -1452,7 +1913,9 @@
     view = v;
     if (v !== "log") { /* keep draft? */ }
     render();
-    var sc = document.getElementById("app"); if (sc) sc.scrollTop = 0;
+    var sc = document.getElementById("app");
+    if (sc) sc.scrollTop = 0;
+    try { window.scrollTo(0, 0); } catch (e) {}
   }
 
   function render() {
@@ -1462,12 +1925,13 @@
     applyZone();
     E.setRules(rules());
     paintCraNav();
-    var html = view === "now" ? renderNow() : view === "log" ? renderLog() : view === "book" ? renderBook() : view === "cra" ? renderCra() : view === "rules" ? renderRules() : view === "updates" ? renderUpdates() : renderSettings();
+    var html = view === "welcome" ? renderWelcome() : view === "now" ? renderNow() : view === "log" ? renderLog() : view === "book" ? renderBook() : view === "cra" ? renderCra() : view === "rules" ? renderRules() : view === "updates" ? renderUpdates() : view === "utility" || view === "alerts" ? renderUtility() : view === "help" ? renderHelp() : renderSettings();
     app.innerHTML = html + feedbackFooter();
     if (banner) app.insertBefore(banner, app.firstChild);
     $all(".bottomnav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
     if (view === "log") { updatePreview(); paintCrewSuggest(); }
     paintInstall();
+    paintAlertsBadge();
     tickClock();
   }
 
@@ -1547,6 +2011,16 @@
     if (a === "feedback-github") { openFeedbackIssue(); return; }
     if (a === "copy-feedback-email") { copyFeedbackEmail(); return; }
     if (a === "updates-feedback-send") { sendUpdatesFeedback(ev); return; }
+    if (a === "share-copy") { copyShareLink(); return; }
+    if (a === "share-native") { shareTrackClock(); return; }
+    if (a === "miles-off-from-book") { saveMilesOff(A ? A.tripMilesTotal(state.trips) : 0); return; }
+    if (a === "miles-off-reset") { saveMilesOff(0); return; }
+    if (a === "miles-calc-add") { applyMilesCalc("add"); return; }
+    if (a === "miles-calc-subtract") { applyMilesCalc("subtract"); return; }
+    if (a === "miles-calc-add-trip") { applyMilesCalc("add", act.dataset.miles); return; }
+    if (a === "call-preset") { saveCallTime(act.dataset.minutes, state.settings.courtesyCall); return; }
+    if (a === "check-for-updates") { runUpdateCheck(false); return; }
+    if (a === "force-refresh-app") { runUpdateCheck(true); return; }
     if (a === "over10-refresh") { refreshOver10Status(true); return; }
     if (a === "over10-submit") { submitOver10(); return; }
     if (a === "over10-edit") { editOver10Times(); return; }
@@ -1707,11 +2181,19 @@
       clearUpdatesFeedbackError();
       syncUpdatesFeedbackMailto();
     }
+    if (ev.target.id === "milesOffCurrent") {
+      milesOffDraft = ev.target.value;
+      paintMilesCalcLive();
+    }
+    if (ev.target.id === "milesCalcAmount") milesCalcAmount = ev.target.value;
   });
   document.addEventListener("change", function (ev) {
     if (ev.target.id === "updates-feedback-topic") {
       clearUpdatesFeedbackError();
       syncUpdatesFeedbackMailto();
+    }
+    if (ev.target.id === "courtesyCall") {
+      saveCallTime(selectedCallMinutes(E.status(state.trips, nowZ(), state.settings)), ev.target.checked);
     }
     if (ev.target.id === "shortOnly") { filters.shortOnly = ev.target.checked; render(); }
     if (ev.target.id === "groupMode") { state.settings.groupMode = ev.target.value; save(); render(); }
@@ -1761,6 +2243,17 @@
     ev.preventDefault();
     if (ev.target.id === "feedback-form") { submitFeedback(ev.target); return; }
     if (ev.target.id === "updates-feedback-form") { sendUpdatesFeedback(ev); return; }
+    if (ev.target.id === "miles-calc-form" || ev.target.id === "miles-off-form") {
+      var milesField = ev.target.querySelector("#milesOffCurrent");
+      saveMilesOff(milesField ? milesField.value : "");
+      return;
+    }
+    if (ev.target.id === "call-figure-form") {
+      var callField = ev.target.querySelector("#callLeadMinutesLive");
+      var courtesyField = ev.target.querySelector("#courtesyCall");
+      saveCallTime(callField ? callField.value : "", courtesyField ? courtesyField.checked : false);
+      return;
+    }
     if (ev.target.id === "over10-form") { submitOver10(); return; }
     if (ev.target.id === "trip-form") saveForm(ev.target);
     if (ev.target.id === "settings-form") {
@@ -2571,12 +3064,16 @@
   load();
   applyDeskKeyFromUrl();
   applyZone();
+  if (location.hash === "#welcome" || location.hash === "#home") view = "welcome";
+  if (location.hash === "#now" || location.hash === "#status") view = "now";
   if (location.hash === "#book") view = "book";
   if (location.hash === "#cra" || location.hash === "#meals") view = "cra";
   if (location.hash === "#updates" || location.hash === "#whats-new") view = "updates";
+  if (location.hash === "#alerts" || location.hash === "#messages" || location.hash === "#utility") view = "utility";
+  if (location.hash === "#help" || location.hash === "#share" || location.hash === "#install") view = "help";
   render();
   refreshOver10Status(false);
-  setInterval(function () { tickClock(); if (view === "now") render(); }, 60000);
+  setInterval(function () { tickClock(); paintAlertsBadge(); if (view === "now" || view === "alerts" || view === "utility") render(); }, 60000);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) return;
     if (view === "now") render();

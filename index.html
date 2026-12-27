@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#111111">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1714">
 <meta name="description" content="TrackClock — Duty &amp; Rest Logbook for Rail Crews, by Ironwell Works. Canada Transport Canada rules are the default.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -40,6 +40,8 @@
   </div>
   <div class="top-actions">
     <button type="button" class="install-menu" id="install-menu" data-action="install-open" hidden aria-label="Install app or add to Home Screen">Install</button>
+    <button type="button" class="alerts-menu" id="alerts-menu" data-view="utility" aria-label="Message and Alert Center">Alerts<span class="alerts-badge" id="alerts-badge" hidden>0</span></button>
+    <button type="button" class="alerts-menu" id="updates-menu" data-view="updates" aria-label="Updates">Updates</button>
     <div class="clock" id="clock" aria-live="off"></div>
   </div>
 </header>
@@ -50,12 +52,12 @@
   <noscript>TrackClock needs JavaScript turned on.</noscript>
 </main>
 
-<nav class="bottomnav" aria-label="Main">
+<nav class="bottomnav nav-6" aria-label="Main">
+  <button type="button" data-view="welcome"><span class="ico">⌂</span>Welcome</button>
   <button type="button" data-view="now"><span class="ico">◷</span>Status</button>
   <button type="button" data-view="log" class="nav-add"><span class="ico">＋</span>Log trip</button>
   <button type="button" data-view="book"><span class="ico">▤</span>Time Book</button>
-  <button type="button" data-view="cra" id="nav-cra" hidden><span class="ico">$</span>Meals</button>
-  <button type="button" data-view="rules"><span class="ico">☰</span>Rules</button>
+  <button type="button" data-view="utility"><span class="ico">☰</span>Utility</button>
   <button type="button" data-view="settings"><span class="ico">⚙</span>Settings</button>
 </nav>
 
@@ -71,6 +73,7 @@
 <script src="feedback.js"></script>
 <script src="over10.js"></script>
 <script src="updates.js"></script>
+<script src="alerts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
