@@ -31,6 +31,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   .bottomnav.nav-6 button .ico{font-size:18px}
 }
 .bottomnav button .ico{font-size:20px;line-height:1}
+.bottomnav button .nav-ico{width:20px;height:20px;display:block}
 .bottomnav button.active{color:var(--amber);font-weight:700}
 .bottomnav .nav-add .ico{background:var(--amber);color:#ffffff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-weight:800;margin-top:-4px}
 

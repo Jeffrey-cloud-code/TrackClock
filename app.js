@@ -949,10 +949,10 @@
       : "";
     return '<div class="card"><h2>Utility</h2>' +
       '<p class="small" style="margin-top:0">Crew tools and utilities in one place: Call Figure, miles, Statement Calendar, CRA meals, share, updates, tip, and help. Heads-ups live in Message Centre. Agreements live in Library.</p></div>' +
-      statementCalendarCard() +
       utilityCallFigure() +
       milesCalcCard() +
       milesExplainCard() +
+      statementCalendarCard() +
       meals +
       updateCheckCard() +
       shareCard() +
