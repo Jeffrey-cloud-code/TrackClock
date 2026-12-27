@@ -1,7 +1,7 @@
-/* RailRestCrew service worker: caches the app so it opens offline (https hosts only). */
-const CACHE = "railrestcrew-v1.12.0";
-const SHELL = ["./index.html", "./styles.css", "./tz.js", "./rules.js", "./engine.js", "./install.js", "./feedback.js", "./app.js", "./manifest.webmanifest",
-  "./privacy.html", "./icons/icon.svg", "./icons/favicon.png", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png"];
+/* TrackClock service worker: caches the app so it opens offline (https hosts only). */
+const CACHE = "trackclock-v2.0.0";
+const SHELL = ["./index.html", "./styles.css", "./tz.js", "./rules.js", "./engine.js", "./install.js", "./feedback.js", "./over10.js", "./app.js", "./manifest.webmanifest",
+  "./privacy.html", "./icons/icon.svg", "./icons/favicon.png", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

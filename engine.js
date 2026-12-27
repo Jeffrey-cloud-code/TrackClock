@@ -1,5 +1,5 @@
 /**
- * RailRestCrew — calculation engine.
+ * TrackClock — calculation engine.
  * Wraps the tested Canadian Crew Log DRPR engine (rules.js; Transport Canada
  * Duty and Rest Period Rules, public text 25 Nov 2020, application document
  * 25 May 2023) and adds Time Book helpers: trip normalisation, overnight
@@ -1167,7 +1167,7 @@
     var lines = [CSV_COLUMNS.map(function (c) { return csvCell(c[0]); }).join(",")];
     if (settings.railroad && String(settings.railroad).trim()) {
       var rsn = getRules();
-      lines.unshift(csvCell("RailRestCrew Time Book - " + String(settings.railroad).trim() + " - " + rsn.short + (settings.timeZone ? " - " + settings.timeZone : "")));
+      lines.unshift(csvCell("TrackClock Time Book - " + String(settings.railroad).trim() + " - " + rsn.short + (settings.timeZone ? " - " + settings.timeZone : "")));
     }
     sorted.forEach(function (t) {
       var c = computeTrip(t, sorted);
@@ -1186,6 +1186,7 @@
       crewRoster: mergeRoster([], data.crewRoster || []),
       craManualTrips: normalizeCraManualTrips(data.craManualTrips || []),
       craOverrides: normalizeCraOverrides(data.craOverrides || {}),
+      over10Log: Array.isArray(data.over10Log) ? data.over10Log : [],
       savedAt: new Date().toISOString()
     };
   }
@@ -1209,18 +1210,19 @@
       settings: migrateSettings(rawSettings, { legacyBook: hadBook && !rawSettings.distanceUnit }),
       crewRoster: mergeRoster(crewNamesFromTrips(trips), savedRoster),
       craManualTrips: normalizeCraManualTrips(obj.craManualTrips || []),
-      craOverrides: normalizeCraOverrides(obj.craOverrides || {})
+      craOverrides: normalizeCraOverrides(obj.craOverrides || {}),
+      over10Log: Array.isArray(obj.over10Log) ? obj.over10Log : []
     };
   }
 
   function makeBackup(data) {
-    return JSON.stringify({ app: "RailRestCrew", version: 1, exportedAt: new Date().toISOString(), data: data }, null, 2);
+    return JSON.stringify({ app: "TrackClock", version: 1, exportedAt: new Date().toISOString(), data: data }, null, 2);
   }
 
   function readBackup(text) {
     var obj = JSON.parse(text);
     var data = obj && obj.data ? obj.data : obj;
-    if (!data || !Array.isArray(data.trips)) throw new Error("This file is not a RailRestCrew backup.");
+    if (!data || !Array.isArray(data.trips)) throw new Error("This file is not a TrackClock backup.");
     data.trips.forEach(function (t) {
       if (!t || typeof t !== "object") throw new Error("A trip entry is invalid.");
     });
@@ -1673,7 +1675,7 @@
   function craToCSV(rows, year, settings) {
     var sum = craSummary(rows, year, settings);
     var lines = [];
-    lines.push(csvCell("RailRestCrew CRA TL2 simplified method log"));
+    lines.push(csvCell("TrackClock CRA TL2 simplified method log"));
     lines.push(csvCell("Year") + "," + csvCell(sum.year === "all" ? "All years" : sum.year));
     lines.push(csvCell("Meal rate (CAD)") + "," + csvCell(sum.mealRate.toFixed(2)));
     lines.push(csvCell("Deduction percent") + "," + csvCell(String(sum.deductionPct)));

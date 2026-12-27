@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#1b2420">
-<meta name="description" content="RailRestCrew — unofficial railroad Time Book and duty & rest calculator for rail crews worldwide. Canada Transport Canada rules are the default.">
+<meta name="theme-color" content="#111111">
+<meta name="description" content="TrackClock — Duty &amp; Rest Logbook for Rail Crews, by Ironwell Works. Canada Transport Canada rules are the default.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="RailRestCrew">
-<title>RailRestCrew — Time Book &amp; Rest Calculator</title>
+<meta name="apple-mobile-web-app-title" content="TrackClock">
+<title>TrackClock — Duty &amp; Rest Logbook for Rail Crews</title>
 <script>if (/^https?:$/.test(location.protocol)) { var l = document.createElement("link"); l.rel = "manifest"; l.href = "manifest.webmanifest"; document.head.appendChild(l); }</script>
 <link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -21,8 +21,9 @@
   <div class="brand">
     <img src="icons/icon.svg" alt="" class="brand-mark" width="36" height="36">
     <div>
-      <h1>RailRestCrew</h1>
-      <p class="tagline">Time Book · Duty &amp; Rest · Worldwide</p>
+      <h1>TrackClock</h1>
+      <p class="tagline">Duty &amp; Rest Logbook for Rail Crews</p>
+      <p class="publisher">by Ironwell Works</p>
       <p class="rules-badge" id="rules-badge" title="Active ruleset and time zone"></p>
     </div>
   </div>
@@ -35,7 +36,7 @@
 <div id="install-banner" class="install-banner" role="region" aria-label="Install app" hidden></div>
 
 <main id="app" class="app" tabindex="-1">
-  <noscript>RailRestCrew needs JavaScript turned on.</noscript>
+  <noscript>TrackClock needs JavaScript turned on.</noscript>
 </main>
 
 <nav class="bottomnav" aria-label="Main">
@@ -50,12 +51,14 @@
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <div id="install-modal" class="modal-back" hidden></div>
 <div id="feedback-modal" class="modal-back" hidden></div>
+<div id="over10-modal" class="modal-back" hidden></div>
 
 <script src="tz.js"></script>
 <script src="rules.js"></script>
 <script src="engine.js"></script>
 <script src="install.js"></script>
 <script src="feedback.js"></script>
+<script src="over10.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /*
- * RailRestCrew time-zone layer.
+ * TrackClock time-zone layer.
  *
  * Trip times are stored as wall-clock strings ("YYYY-MM-DDTHH:MM") in the
  * app's selected time zone. The calculation engines read calendar fields with

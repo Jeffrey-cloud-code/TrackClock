@@ -1,7 +1,7 @@
 {
-  "name": "RailRestCrew — Time Book & Duty/Rest Calculator",
-  "short_name": "RailRestCrew",
-  "description": "Unofficial railroad Time Book and duty & rest calculator for rail crews worldwide. Works offline; data stays on your device.",
+  "name": "TrackClock — Duty & Rest Logbook for Rail Crews",
+  "short_name": "TrackClock",
+  "description": "Duty & Rest Logbook for Rail Crews by Ironwell Works. Works offline; trip logs stay on your device. Over-10 reports go to ClearTrack only when you submit them.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
@@ -9,8 +9,8 @@
   "display_override": ["standalone", "minimal-ui"],
   "categories": ["utilities", "productivity"],
   "prefer_related_applications": false,
-  "background_color": "#1b2420",
-  "theme_color": "#1b2420",
+  "background_color": "#111111",
+  "theme_color": "#111111",
   "lang": "en",
   "icons": [
     {
@@ -24,6 +24,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "icons/icon.svg",

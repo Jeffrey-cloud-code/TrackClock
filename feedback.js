@@ -1,5 +1,5 @@
 /**
- * RailRestCrew feedback helper.
+ * TrackClock feedback helper.
  * Builds a privacy-safe note (rulebook + app version only — never trip logs)
  * and the GitHub Issue / optional form-endpoint payload used to send it.
  *
@@ -14,8 +14,8 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "1.12.0";
-  var APP_DATE = "2026-12-26";
+  var APP_VERSION = "2.0.0";
+  var APP_DATE = "2026-12-27";
   var REPO_ISSUES_NEW = "https://github.com/Jeffrey-cloud-code/Railrestcrew/issues/new";
   var FEEDBACK_ENDPOINT = "";
   var FEEDBACK_ACCESS_KEY = "";
@@ -98,7 +98,7 @@
       "",
       "---",
       "Rulebook: " + ctx.rulebook,
-      "App: RailRestCrew " + ctx.appVersion + " (" + ctx.appDate + ")",
+      "App: TrackClock " + ctx.appVersion + " (" + ctx.appDate + ")",
       "",
       "_Trip logs and personal Time Book data are not included._"
     ].join("\n");
@@ -123,7 +123,7 @@
       rulebook: ctx.rulebook,
       appVersion: ctx.appVersion,
       appDate: ctx.appDate,
-      _subject: "RailRestCrew: " + issueTitle(parsed)
+      _subject: "TrackClock: " + issueTitle(parsed)
     };
     if (trim(FEEDBACK_ACCESS_KEY)) data.access_key = trim(FEEDBACK_ACCESS_KEY);
     return data;

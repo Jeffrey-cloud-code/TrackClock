@@ -1,8 +1,8 @@
-# RailRestCrew — Time Book & Duty/Rest Calculator
+# TrackClock — Duty & Rest Logbook for Rail Crews
 
-Unofficial, mobile-first railroad Time Book and duty & rest calculator for rail crews worldwide.
+TrackClock by Ironwell Works. Unofficial, mobile-first Duty & Rest Logbook for rail crews worldwide.
 Canada (Transport Canada Duty & Rest Period Rules) is the default rulebook. Other presets cover the US, UK, Australia, New Zealand, and a custom worldwide rulebook.
-Works offline, needs no account or server, and keeps every trip in the browser on the device (localStorage).
+Works offline, needs no account, and keeps every trip in the browser on the device (localStorage). Over-10 reports go to ClearTrack only when the crew member submits them.
 Rulebooks are reference presets — always verify against your local collective agreement and regulator.
 
 ## Open it
@@ -19,17 +19,25 @@ Rulebooks are reference presets — always verify against your local collective 
   (stored as decimal hours, same as before), optional crew members with remembered names, miles, wage claim, notes.
   A live preview shows duty time, rest, rest up, available, undisturbed 8 h and rolling totals before saving.
   Leave the off-duty time blank to start an open trip; **Tie up now** on Status finishes it.
+  A trip over 10 hours opens the Over-10 Report Notification so the crew can submit it to ClearTrack or edit the times first.
 - **Time Book** – ledger grouped by month or semi-monthly (1–15 / 16–end), search, short-claim filter, tap a trip to edit or delete,
-  CSV export, print. On phones the ledger shows as cards.
+  CSV export, print. On phones the ledger shows as cards. The Over-10 Log keeps every submitted ticket with no cap.
+  Pending Over-10 rows glow metallic crimson. Won grievances turn green. Lost grievances return to normal styling and show the union Loss Statement.
 - **CRA Meals (TL2)** – Canadian simplified-method meal claim estimator. Builds round trips from home-terminal on-duty to
   home return off-duty, groups them by AFHT, and totals eligible meals for the tax year. Shown by default for Canada; can be
   turned on or hidden in Settings.
 - **Rules** – plain summary of the active rulebook (Canada DRPR by default).
 - **Settings** – optional home terminal, pay estimate (hourly, per mile, or per trip; rates blank by default), reset minimum 32/36 h,
-  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, and **We'd love to hear your feedback**.
+  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack inbox key, and **We'd love to hear your feedback**.
 - **Feedback** – a footer link on every screen, plus a Settings card. Opens a short form for a feature idea, rulebook request, bug report, or general note.
   Contact is optional. The note includes the active rulebook name and app version only — never trip logs. With no extra setup, **Send on GitHub**
   opens a pre-filled issue on this repository, and **Copy feedback** is there for anyone without a GitHub account.
+
+## Over-10 and ClearTrack
+- The Over-10 Log has no item cap.
+- Submitting posts to `https://cleartrack.apps.grok.bot/api/over10`. If that route is unavailable, TrackClock posts the same Over-10 form to the live ClearTrack inbox.
+- **Refresh Status** polls `GET https://cleartrack.apps.grok.bot/api/over10?ticketIds=...` for viewed, comments, won, and lost updates.
+- If the phone is offline, the ticket stays in the Over-10 Log and **Open in ClearTrack** is offered.
 
 ## Rules encoded (public Transport Canada DRPR, freight rules in force 25 May 2023)
 - 12 h maximum duty (s. 7.1); +45 min admin/briefing only (s. 7.6); deadhead/re-crew/wait (s. 7.7); emergency up to +4 h (s. 7.8).
@@ -45,10 +53,12 @@ Rulebooks are reference presets — always verify against your local collective 
 `node tests/rulesets.test.js`
 `node tests/cra.test.js`
 `node tests/feedback.test.js`
+`node tests/over10.test.js`
 
 ## Files
 index.html, styles.css, rules.js (DRPR engine from Canadian Crew Log), engine.js (Time Book logic), app.js (screens),
-sw.js + manifest.webmanifest (offline/install on https), install.js (Add to Home Screen helper), feedback.js (feedback notes), icons/, tests/, screenshots/.
+sw.js + manifest.webmanifest (offline/install on https), install.js (Add to Home Screen helper), feedback.js (feedback notes),
+over10.js (Over-10 tickets and ClearTrack handoff), icons/, tests/, screenshots/.
 
 Not affiliated with any railway, regulator or union. Not an official timeslip, crew system or clearance to work.
 
@@ -90,6 +100,10 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 - To send notes straight to an inbox later, set `FEEDBACK_ENDPOINT` in `feedback.js` to a Formspree, Web3Forms, or webhook URL. For Web3Forms, also set `FEEDBACK_ACCESS_KEY`. Leave both empty to keep the GitHub Issue flow.
 - No public contact email is published in this repo, so the form does not offer `mailto:`.
 
+## v2.0 — TrackClock and ClearTrack
+- Rebranded to **TrackClock** by **Ironwell Works**, with the TCRC red, white, and black palette and TC home-screen icons.
+- Unlimited Over-10 Log, submit-or-edit modal, TrackClock Ticket IDs, and live ClearTrack status sync.
+
 ## License & Copyright
 
-© 2026 MoneyMakerAI. All rights reserved. No license is granted to copy, redistribute, or resell this software.
+© 2026 Ironwell Works (Ontario BIN 1001862103). All rights reserved. No license is granted to copy, redistribute, or resell this software.
