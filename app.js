@@ -957,9 +957,8 @@
 
   function renderUpdates() {
     if (U) U.markVersionSeen(localStorage);
-    paintWhatsNew();
     return '<div class="card"><h2>Updates / What\'s New</h2>' +
-      '<p class="small" style="margin-top:0">TrackClock ' + esc(U ? U.APP_VERSION : "2.2.0") + ' by Ironwell Works. When you are online, the app pulls the latest look and fixes automatically.</p></div>' +
+      '<p class="small" style="margin-top:0">TrackClock ' + esc(U ? U.APP_VERSION : "2.2.1") + ' by Ironwell Works. When you are online, the app pulls the latest look and fixes automatically.</p></div>' +
       (U ? U.changelogHtml(esc) : "") +
       '<p class="small muted">Saved trips, CRA meal logs, crew roster, Over-10 logs, and settings stay on this device across updates.</p>' +
       disclaimer();
@@ -1062,7 +1061,7 @@
       feedbackCard() +
       '<div class="card" id="updates-card"><h2>Updates</h2>' +
       '<p class="small" style="margin-top:0">Read the TrackClock changelog, including automatic background updates and the ClearTrack crimson and charcoal refresh.</p>' +
-      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="updates">What\'s New — v2.2</button></div></div>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="updates">Open Updates</button></div></div>' +
       '<div class="card" id="support-card"><h2>Support TrackClock</h2>' +
       '<p class="small" style="margin-top:0">TrackClock is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps Ironwell Works build more free tools for crews.</p>' +
       '<div class="actions"><a class="btn amber" id="tip-link" href="https://donate.stripe.com/bJefZi4IG90W1w39c08AE00" target="_blank" rel="noopener noreferrer">Leave an optional tip ♥</a></div>' +
@@ -1360,22 +1359,7 @@
     $all(".bottomnav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
     if (view === "log") { updatePreview(); paintCrewSuggest(); }
     paintInstall();
-    paintTeamstersBanner();
-    paintWhatsNew();
     tickClock();
-  }
-
-  function paintTeamstersBanner() {
-    var bar = $("#teamsters-banner");
-    var note = $("#teamsters-note");
-    var dismissed = U ? U.isBannerDismissed(sessionStorage) : false;
-    if (bar) bar.hidden = dismissed;
-    if (note) note.hidden = dismissed;
-  }
-  function paintWhatsNew() {
-    var bar = $("#whats-new-banner");
-    if (!bar) return;
-    bar.hidden = !(U && U.shouldShowUpgradeBanner(localStorage));
   }
 
   function tickClock() {
@@ -1443,16 +1427,6 @@
     if (a === "install-dismiss") {
       try { localStorage.setItem(I.DISMISS_KEY, "1"); } catch (e) {}
       paintInstall();
-      return;
-    }
-    if (a === "teamsters-dismiss") {
-      if (U) U.dismissBanner(sessionStorage);
-      paintTeamstersBanner();
-      return;
-    }
-    if (a === "whats-new-dismiss") {
-      if (U) U.markVersionSeen(localStorage);
-      paintWhatsNew();
       return;
     }
     if (a === "install-open") { openInstallModal(); return; }
