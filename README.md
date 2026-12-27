@@ -6,9 +6,11 @@ Works offline, needs no account, and keeps every trip in the browser on the devi
 Rulebooks are reference presets — always verify against your local collective agreement and regulator.
 
 ## Open it
-- Online: host this folder on any static host (itch.io HTML5 upload, GitHub Pages). `index.html` is the entry file.
+- Live app: [https://jeffrey-cloud-code.github.io/TrackClock/](https://jeffrey-cloud-code.github.io/TrackClock/)
+- Online: host this folder on any static host (itch.io HTML5 upload, GitHub Pages at `/TrackClock/`). `index.html` is the entry file. Asset paths are relative, so the same files work at `/TrackClock/` and when opened locally.
 - Locally: open `index.html` in a browser.
 - Phone: open the hosted link. Use **Install** in the header, or the install banner: Android Chrome can install in one tap; iPhone Safari is Share → Add to Home Screen. It then opens like an app and works offline.
+- Home-screen icon: a brass railroad pocket watch resting on a warm timber-and-rail track.
 
 ## Screens
 - **Status** – live on-duty / resting / available state, Rest up at, Available (and Earliest call if a call lead is set),
@@ -28,7 +30,7 @@ Rulebooks are reference presets — always verify against your local collective 
   turned on or hidden in Settings.
 - **Rules** – plain summary of the active rulebook (Canada DRPR by default).
 - **Settings** – optional home terminal, pay estimate (hourly, per mile, or per trip; rates blank by default), reset minimum 32/36 h,
-  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack inbox key, and **We'd love to hear your feedback**.
+  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack desk key, ClearTrack inbox key, and **We'd love to hear your feedback**.
 - **Feedback** – a footer link on every screen, plus a Settings card. Opens a short form for a feature idea, rulebook request, bug report, or general note.
   Contact is optional. The note includes the active rulebook name and app version only — never trip logs. With no extra setup, **Send on GitHub**
   opens a pre-filled issue on this repository, and **Copy feedback** is there for anyone without a GitHub account.
@@ -36,6 +38,7 @@ Rulebooks are reference presets — always verify against your local collective 
 ## Over-10 and ClearTrack
 - The Over-10 Log has no item cap.
 - Submitting posts to `https://cleartrack.apps.grok.bot/api/over10`. If that route is unavailable, TrackClock posts the same Over-10 form to the live ClearTrack inbox.
+- A union desk key can be entered in Settings, or opened from a shared link such as `https://jeffrey-cloud-code.github.io/TrackClock/?key=YOUR_DESK_KEY` (or `?deskKey=`). TrackClock saves the key in localStorage and sends it as the `X-ClearTrack-Desk-Key` header and `deskKey` body field.
 - **Refresh Status** polls `GET https://cleartrack.apps.grok.bot/api/over10?ticketIds=...` for viewed, comments, won, and lost updates.
 - If the phone is offline, the ticket stays in the Over-10 Log and **Open in ClearTrack** is offered.
 
@@ -96,13 +99,17 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 
 ## v1.12 — Feedback
 - **We'd love to hear your feedback** is on every screen footer and as a Settings card. The form asks for a category, a note, and an optional name or email.
-- Default delivery needs no backend: the app opens `https://github.com/Jeffrey-cloud-code/Railrestcrew/issues/new` with the category, title, and formatted body. **Copy feedback** covers crews without a GitHub account.
+- Default delivery needs no backend: the app opens `https://github.com/Jeffrey-cloud-code/TrackClock/issues/new` with the category, title, and formatted body. **Copy feedback** covers crews without a GitHub account. Crews can also email `contact.ironwellworks@gmail.com`.
 - To send notes straight to an inbox later, set `FEEDBACK_ENDPOINT` in `feedback.js` to a Formspree, Web3Forms, or webhook URL. For Web3Forms, also set `FEEDBACK_ACCESS_KEY`. Leave both empty to keep the GitHub Issue flow.
-- No public contact email is published in this repo, so the form does not offer `mailto:`.
 
 ## v2.0 — TrackClock and ClearTrack
-- Rebranded to **TrackClock** by **Ironwell Works**, with the TCRC red, white, and black palette and TC home-screen icons.
+- Rebranded to **TrackClock** by **Ironwell Works**, with the TCRC red, white, and black palette.
 - Unlimited Over-10 Log, submit-or-edit modal, TrackClock Ticket IDs, and live ClearTrack status sync.
+
+## v2.1 — Pocket-watch icon, TrackClock paths, desk key
+- Home-screen icon is a brass railroad pocket watch on a warm timber track.
+- GitHub Pages lives at `/TrackClock/`. Feedback issues open on the TrackClock repository.
+- ClearTrack desk keys auto-save from `?key=` or `?deskKey=` share links.
 
 ## License & Copyright
 

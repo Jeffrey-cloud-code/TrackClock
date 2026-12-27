@@ -6,7 +6,7 @@
  * Owner config (edit the two constants below):
  *   FEEDBACK_ENDPOINT  — Formspree / Web3Forms / webhook URL. Empty = GitHub Issue.
  *   FEEDBACK_ACCESS_KEY — optional Web3Forms access key, sent as access_key.
- *   FEEDBACK_CONTACT_EMAIL — leave empty unless a public contact address is published.
+ *   FEEDBACK_CONTACT_EMAIL — public contact address shown as Email feedback.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -14,12 +14,12 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "2.0.0";
+  var APP_VERSION = "2.1.0";
   var APP_DATE = "2026-12-27";
-  var REPO_ISSUES_NEW = "https://github.com/Jeffrey-cloud-code/Railrestcrew/issues/new";
+  var REPO_ISSUES_NEW = "https://github.com/Jeffrey-cloud-code/TrackClock/issues/new";
   var FEEDBACK_ENDPOINT = "";
   var FEEDBACK_ACCESS_KEY = "";
-  var FEEDBACK_CONTACT_EMAIL = "";
+  var FEEDBACK_CONTACT_EMAIL = "contact.ironwellworks@gmail.com";
   var MAX_MESSAGE = 4000;
   var MAX_CONTACT = 120;
   var MAX_TITLE = 80;
