@@ -14,7 +14,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "2.2.0";
+  var APP_VERSION = "2.2.1";
   var APP_DATE = "2026-12-27";
   var REPO_ISSUES_NEW = "https://github.com/Jeffrey-cloud-code/TrackClock/issues/new";
   var FEEDBACK_ENDPOINT = "";

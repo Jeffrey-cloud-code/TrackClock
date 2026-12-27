@@ -1,7 +1,6 @@
 /**
- * TrackClock Updates / What's New helper and Teamsters / TCRC banner copy.
- * Changelog text, upgrade detection, and banner dismissal live here so the
- * page and the Node tests share the same rules.
+ * TrackClock Updates helper.
+ * Changelog text lives here so the page and the Node tests share the same notes.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -9,11 +8,8 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "2.2.0";
+  var APP_VERSION = "2.2.1";
   var SEEN_VERSION_KEY = "trackclock.seenVersion";
-  var BANNER_DISMISS_KEY = "trackclock.teamstersBannerDismissed";
-  var CLEARTRACK_URL = "https://cleartrack.apps.grok.bot";
-  var BOOK_KEYS = ["trackclock.v1", "railrestcrew.v1", "trackclock.over10.v1"];
 
   var CHANGELOG = [
     {
@@ -40,15 +36,6 @@
     }
   ];
 
-  function bannerCopy() {
-    return {
-      badge: "TEAMSTERS / TCRC",
-      text: "Union rep or rail crew? Try ClearTrack for grievances & Over-10 tracking →",
-      href: CLEARTRACK_URL,
-      note: "Independent app from Ironwell Works. Not an official union endorsement."
-    };
-  }
-
   function storeGet(store, key) {
     try { return store && store.getItem ? store.getItem(key) : null; } catch (e) { return null; }
   }
@@ -56,27 +43,8 @@
     try { if (store && store.setItem) store.setItem(key, value); } catch (e) {}
   }
 
-  function isBannerDismissed(sessionStore) {
-    return storeGet(sessionStore, BANNER_DISMISS_KEY) === "1";
-  }
-  function dismissBanner(sessionStore) {
-    storeSet(sessionStore, BANNER_DISMISS_KEY, "1");
-  }
-
-  function hasExistingBook(localStore) {
-    for (var i = 0; i < BOOK_KEYS.length; i++) {
-      if (storeGet(localStore, BOOK_KEYS[i])) return true;
-    }
-    return false;
-  }
-
   function seenVersion(localStore) {
     return storeGet(localStore, SEEN_VERSION_KEY) || "";
-  }
-
-  function shouldShowUpgradeBanner(localStore) {
-    if (!hasExistingBook(localStore)) return false;
-    return seenVersion(localStore) !== APP_VERSION;
   }
 
   function markVersionSeen(localStore) {
@@ -98,15 +66,8 @@
   return {
     APP_VERSION: APP_VERSION,
     SEEN_VERSION_KEY: SEEN_VERSION_KEY,
-    BANNER_DISMISS_KEY: BANNER_DISMISS_KEY,
-    CLEARTRACK_URL: CLEARTRACK_URL,
     CHANGELOG: CHANGELOG,
-    bannerCopy: bannerCopy,
-    isBannerDismissed: isBannerDismissed,
-    dismissBanner: dismissBanner,
-    hasExistingBook: hasExistingBook,
     seenVersion: seenVersion,
-    shouldShowUpgradeBanner: shouldShowUpgradeBanner,
     markVersionSeen: markVersionSeen,
     changelogHtml: changelogHtml
   };

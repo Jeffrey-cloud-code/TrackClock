@@ -29,7 +29,7 @@ Rulebooks are reference presets — always verify against your local collective 
   home return off-duty, groups them by AFHT, and totals eligible meals for the tax year. Shown by default for Canada; can be
   turned on or hidden in Settings.
 - **Rules** – plain summary of the active rulebook (Canada DRPR by default), plus a link to **Updates**.
-- **Updates** – changelog for TrackClock. Open it from the **What's New — v2.2** pill in the header, from Rules, or from Settings.
+- **Updates** – changelog for TrackClock. Open it from Rules or Settings. TrackClock has no ads or promo banners.
 - **Settings** – optional home terminal, pay estimate (hourly, per mile, or per trip; rates blank by default), reset minimum 32/36 h,
   optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack desk key, ClearTrack inbox key, Updates, and **We'd love to hear your feedback**.
 - **Feedback** – a footer link on every screen, plus a Settings card. Opens a short form for a feature idea, rulebook request, bug report, or general note.
@@ -118,6 +118,10 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 - **Updates / What's New** page, header pill, and a one-time upgrade banner.
 - Slim Teamsters / TCRC ClearTrack banner. Independent app; not an official union endorsement.
 - ClearTrack crimson (`#c8102e`) and charcoal (`#111111`) stay the primary look, with warm brass accents. Saved RailRestCrew trips, CRA meals, roster, and Over-10 logs still carry over from `railrestcrew.v1`.
+
+## v2.2.1 — Ad-free
+- Teamsters / TCRC banner, What's New header pill, and upgrade promo strip are removed. TrackClock stays 100% ad-free.
+- The Updates page stays available from Rules and Settings. Service worker cache is `trackclock-v2.2.1`.
 
 ## License & Copyright
 

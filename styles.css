@@ -150,7 +150,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
   .bottomnav{max-width:1240px;margin:0 auto;border-radius:14px 14px 0 0;left:0;right:0}
 }
 @media print{
-  .bottomnav,.topbar,.toolbar,.actions,.no-print,.teamsters-banner,.teamsters-note,.whats-new-banner{display:none!important}
+  .bottomnav,.topbar,.toolbar,.actions,.no-print{display:none!important}
   .table-wrap{display:block!important}.ledger-cards{display:none!important}
   .app{padding:0}
 }
@@ -203,10 +203,7 @@ body.kb-open .toast{display:none}
   .topbar{padding:calc(4px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left))}
   .brand-mark{width:28px;height:28px}
   .brand h1{font-size:17px}
-  .tagline,.teamsters-note{display:none}
-  .teamsters-banner,.whats-new-banner{padding-top:4px;padding-bottom:4px}
-  .teamsters-copy{font-size:12px}
-  .whats-new-pill{margin-top:2px}
+  .tagline{display:none}
   .app{max-width:none;padding:8px max(12px, env(safe-area-inset-right)) 76px max(12px, env(safe-area-inset-left))}
   .bottomnav{max-width:none;border-radius:0;left:0;right:0}
   .bottomnav button{flex-direction:row;justify-content:center;gap:6px;min-height:44px;padding:4px 2px;font-size:12.5px}
@@ -458,26 +455,6 @@ input[type=checkbox],input[type=radio]{width:22px;max-width:22px;min-width:22px;
 .over10-pending .btn.secondary,.over10-won .btn.secondary,.tcard.over10-pending .btn.secondary,.tcard.over10-won .btn.secondary,
 .over10-pending .btn.danger,.over10-won .btn.danger,.tcard.over10-pending .btn.danger,.tcard.over10-won .btn.danger{color:#ffffff;border-color:#ffffff}
 
-/* Teamsters / TCRC ClearTrack banner */
-.teamsters-banner{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 12px;background:#111111;color:#ffffff;border-bottom:1px solid #2a2a2a}
-.teamsters-banner[hidden],.teamsters-note[hidden]{display:none !important}
-.teamsters-link{display:flex;align-items:center;gap:8px;min-width:0;flex:1;color:#ffffff;text-decoration:none}
-.teamsters-badge{flex:0 0 auto;background:var(--amber);color:#ffffff;font-size:10.5px;font-weight:900;letter-spacing:.6px;padding:4px 7px;border-radius:999px;border:1px solid var(--brass)}
-.teamsters-copy{font-size:13px;font-weight:700;line-height:1.3}
-.teamsters-x,.whats-new-x{background:transparent;border:0;color:#ffffff;font-size:24px;line-height:1;padding:0 6px;cursor:pointer;min-width:44px;min-height:44px}
-.teamsters-note{margin:0;padding:4px 12px 6px;background:#1a1a1a;color:#f3f3f3;font-size:11px;line-height:1.35}
-.whats-new-pill{display:inline-flex;align-items:center;margin-top:6px;padding:3px 9px;border-radius:999px;border:1px solid var(--brass);background:transparent;color:#ffffff;font-size:11px;font-weight:800;letter-spacing:.2px;cursor:pointer;min-height:28px}
-.whats-new-banner{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:#ffffff;color:#111111;border-bottom:3px solid var(--amber)}
-.whats-new-banner[hidden]{display:none !important}
-.whats-new-banner-link{flex:1;min-width:0;background:none;border:0;color:#111111;font-weight:800;font-size:13.5px;text-align:left;cursor:pointer;min-height:44px}
-.whats-new-banner .whats-new-x{color:#111111}
 .updates-list{margin:8px 0 0;padding-left:1.2em}
 .updates-list li{margin:6px 0}
 .updates-release h2 .muted{font-weight:700}
-@media (max-width:520px){
-  .teamsters-link{align-items:flex-start;flex-direction:column;gap:4px}
-  .teamsters-copy{font-size:12.5px}
-}
-@media print{
-  .teamsters-banner,.teamsters-note,.whats-new-banner,.whats-new-pill{display:none !important}
-}
