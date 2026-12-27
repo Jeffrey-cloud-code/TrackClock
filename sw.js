@@ -1,7 +1,7 @@
 /* TrackClock service worker: caches the app so it opens offline (https hosts only). */
-const CACHE = "trackclock-v2.3.0";
-const CACHE_NAME = CACHE;
-const SHELL = ["./index.html", "./styles.css", "./tz.js", "./rules.js", "./engine.js", "./install.js", "./feedback.js", "./over10.js", "./updates.js", "./alerts.js", "./app.js", "./manifest.webmanifest", "./version.json",
+const CACHE = "trackclock-v2.4.0";
+const CACHE_NAME = "trackclock-v2.4.0";
+const SHELL = ["./index.html", "./styles.css", "./tz.js", "./rules.js", "./engine.js", "./install.js", "./feedback.js", "./over10.js", "./updates.js", "./alerts.js", "./statements.js", "./app.js", "./manifest.webmanifest", "./version.json",
   "./privacy.html", "./icons/icon.svg", "./icons/favicon.svg", "./icons/favicon.ico", "./icons/favicon.png", "./icons/apple-touch-icon.png",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-192-maskable.png", "./icons/icon-512-maskable.png"];
 

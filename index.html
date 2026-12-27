@@ -40,7 +40,8 @@
   </div>
   <div class="top-actions">
     <button type="button" class="install-menu" id="install-menu" data-action="install-open" hidden aria-label="Install app or add to Home Screen">Install</button>
-    <button type="button" class="alerts-menu" id="alerts-menu" data-view="utility" aria-label="Message and Alert Center">Alerts<span class="alerts-badge" id="alerts-badge" hidden>0</span></button>
+    <button type="button" class="alerts-menu" id="alerts-menu" data-view="alerts" aria-label="Message Centre">Message Centre<span class="alerts-badge" id="alerts-badge" hidden>0</span></button>
+    <button type="button" class="alerts-menu" id="library-menu" data-view="library" aria-label="Library"><svg class="lib-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2C10.1 4.9 7.6 4.3 4.5 4.3v13.2c3.1 0 5.6.6 7.5 1.9 1.9-1.3 4.4-1.9 7.5-1.9V4.3c-3.1 0-5.6.6-7.5 1.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.2v13.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Library</button>
     <button type="button" class="alerts-menu" id="updates-menu" data-view="updates" aria-label="Updates">Updates</button>
     <div class="clock" id="clock" aria-live="off"></div>
   </div>
@@ -57,7 +58,7 @@
   <button type="button" data-view="now"><span class="ico">◷</span>Status</button>
   <button type="button" data-view="log" class="nav-add"><span class="ico">＋</span>Log trip</button>
   <button type="button" data-view="book"><span class="ico">▤</span>Time Book</button>
-  <button type="button" data-view="utility"><span class="ico">☰</span>Utility</button>
+  <button type="button" data-view="utility"><span class="ico" aria-hidden="true"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></span>Utility</button>
   <button type="button" data-view="settings"><span class="ico">⚙</span>Settings</button>
 </nav>
 
@@ -74,6 +75,7 @@
 <script src="over10.js"></script>
 <script src="updates.js"></script>
 <script src="alerts.js"></script>
+<script src="statements.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

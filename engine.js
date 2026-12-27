@@ -615,6 +615,9 @@
       settings.milesOffCurrent = Number(settings.milesOffCurrent);
     }
     settings.courtesyCall = settings.courtesyCall === true || settings.courtesyCall === "true" || settings.courtesyCall === 1 || settings.courtesyCall === "1";
+    settings.alertDrpr = !(settings.alertDrpr === false || settings.alertDrpr === "false" || settings.alertDrpr === 0 || settings.alertDrpr === "0");
+    settings.alertMiles = !(settings.alertMiles === false || settings.alertMiles === "false" || settings.alertMiles === 0 || settings.alertMiles === "0");
+    settings.alertStatements = !(settings.alertStatements === false || settings.alertStatements === "false" || settings.alertStatements === 0 || settings.alertStatements === "0");
     return settings;
   }
 
@@ -1193,6 +1196,7 @@
       craManualTrips: normalizeCraManualTrips(data.craManualTrips || []),
       craOverrides: normalizeCraOverrides(data.craOverrides || {}),
       over10Log: Array.isArray(data.over10Log) ? data.over10Log : [],
+      statements: Array.isArray(data.statements) ? data.statements : [],
       savedAt: new Date().toISOString()
     };
   }
@@ -1217,7 +1221,8 @@
       crewRoster: mergeRoster(crewNamesFromTrips(trips), savedRoster),
       craManualTrips: normalizeCraManualTrips(obj.craManualTrips || []),
       craOverrides: normalizeCraOverrides(obj.craOverrides || {}),
-      over10Log: Array.isArray(obj.over10Log) ? obj.over10Log : []
+      over10Log: Array.isArray(obj.over10Log) ? obj.over10Log : [],
+      statements: Array.isArray(obj.statements) ? obj.statements : []
     };
   }
 

@@ -9,7 +9,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "2.3.0";
+  var APP_VERSION = "2.4.0";
   var SHARE_URL = "https://jeffrey-cloud-code.github.io/TrackClock/";
   var HELP_EMAIL = "contact.ironwellworks@gmail.com";
   var HELP_SUBJECT = "[TrackClock] Technical Difficulty / Help";
@@ -26,6 +26,14 @@
     { id: "local35", minutes: 210, label: "3.5 hr (Extended local)" },
     { id: "spence", minutes: 240, label: "4 hr (Spence)" }
   ];
+  var CALL_CALC_PRESETS = [
+    { id: "afht", minutes: 90, label: "90m AFHT" },
+    { id: "home", minutes: 120, label: "2h Home" },
+    { id: "toronto", minutes: 150, label: "2.5h" },
+    { id: "local35", minutes: 210, label: "3.5h" },
+    { id: "spence", minutes: 240, label: "4h" }
+  ];
+  var REST_PRESETS = [8, 10, 12, 14, 24, 48];
   var COURTESY_MINUTES = 30;
   var AGREEMENT_LIBRARY = [
     {
@@ -301,6 +309,84 @@
     return avail - callLeadTotal(callMinutes, courtesy) * 60000;
   }
 
+  function restHoursUsed(bookedHours, mandatoryHours) {
+    var booked = Number(bookedHours);
+    var mandatory = Number(mandatoryHours);
+    if (!isFinite(booked) || booked < 0) booked = 0;
+    if (!isFinite(mandatory) || mandatory < 0) mandatory = 0;
+    return Math.max(booked, mandatory);
+  }
+
+  function formatCountdown(ms) {
+    if (ms == null || !isFinite(ms)) return "—";
+    var past = ms < 0;
+    var abs = Math.abs(ms);
+    var totalSec = Math.floor(abs / 1000);
+    var h = Math.floor(totalSec / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    var text = h ? h + "h " + String(m).padStart(2, "0") + "m" : m + "m " + String(s).padStart(2, "0") + "s";
+    return past ? text + " ago" : text;
+  }
+
+  function computeCallFigure(opts) {
+    opts = opts || {};
+    var tieUpMs = Number(opts.tieUpMs);
+    if (!isFinite(tieUpMs)) {
+      return { ok: false, reason: "Enter a tie-up date and time." };
+    }
+    var restHours = restHoursUsed(opts.bookedRestHours, opts.mandatoryRestHours);
+    var restUpMs = tieUpMs + restHours * 3600000;
+    var availableMs = restUpMs;
+    var callMinutes = Number(opts.callMinutes);
+    if (!isFinite(callMinutes) || callMinutes < 0) callMinutes = 0;
+    var courtesy = !!opts.courtesy;
+    var earliestLegalCallMs = availableMs - callMinutes * 60000;
+    var courtesyCallMs = courtesy ? earliestLegalCallMs - COURTESY_MINUTES * 60000 : null;
+    var nowMs = Number(opts.nowMs);
+    if (!isFinite(nowMs)) nowMs = Date.now();
+    var manualMs = opts.manualMs == null || opts.manualMs === "" ? NaN : Number(opts.manualMs);
+    var hasManual = isFinite(manualMs);
+    var kind = opts.manualKind === "onduty" ? "onduty" : "call";
+    var callMs = null;
+    var onDutyMs = null;
+    if (hasManual) {
+      if (kind === "onduty") {
+        onDutyMs = manualMs;
+        callMs = manualMs - callMinutes * 60000;
+      } else {
+        callMs = manualMs;
+        onDutyMs = manualMs + callMinutes * 60000;
+      }
+    }
+    var restViolation = hasManual && onDutyMs < restUpMs;
+    var shortCall = hasManual && callMs < earliestLegalCallMs;
+    var legal = hasManual ? !(restViolation || shortCall) : null;
+    var legalText = "";
+    if (!hasManual) legalText = "Enter a call-in or on-duty time to check if it is legal.";
+    else if (legal) legalText = "Legal call — rest and call window are both covered.";
+    else if (restViolation && shortCall) legalText = "Short call. Violates rest — on-duty is before Rest Up, and the call is earlier than the Earliest Legal Call Time.";
+    else if (restViolation) legalText = "Violates rest — on-duty is before Rest Up Time.";
+    else legalText = "Short call — the call-in is earlier than the Earliest Legal Call Time.";
+    return {
+      ok: true,
+      restHours: restHours,
+      restUpMs: restUpMs,
+      availableMs: availableMs,
+      earliestLegalCallMs: earliestLegalCallMs,
+      courtesyCallMs: courtesyCallMs,
+      callMs: callMs,
+      onDutyMs: onDutyMs,
+      legal: legal,
+      restViolation: !!restViolation,
+      shortCall: !!shortCall,
+      legalText: legalText,
+      countdownRestMs: restUpMs - nowMs,
+      countdownCallMs: (callMs != null ? callMs : earliestLegalCallMs) - nowMs,
+      countdownOnDutyMs: (onDutyMs != null ? onDutyMs : availableMs) - nowMs
+    };
+  }
+
   function sharePayload() {
     return {
       title: "TrackClock",
@@ -323,11 +409,16 @@
     SEEN_KEY: SEEN_KEY,
     FOOTER_LINE: FOOTER_LINE,
     CALL_PRESETS: CALL_PRESETS,
+    CALL_CALC_PRESETS: CALL_CALC_PRESETS,
+    REST_PRESETS: REST_PRESETS,
     COURTESY_MINUTES: COURTESY_MINUTES,
     AGREEMENT_LIBRARY: AGREEMENT_LIBRARY,
     suggestedCallMinutes: suggestedCallMinutes,
     callLeadTotal: callLeadTotal,
     earliestCallMs: earliestCallMs,
+    restHoursUsed: restHoursUsed,
+    formatCountdown: formatCountdown,
+    computeCallFigure: computeCallFigure,
     milesOffStatus: milesOffStatus,
     applyMilesChange: applyMilesChange,
     milesProgress: milesProgress,

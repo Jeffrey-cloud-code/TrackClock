@@ -1,10 +1,11 @@
 /* TrackClock UI. All data stays in this browser (localStorage). */
 (function () {
   "use strict";
-  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall, F = window.RRCFeedback, O = window.TCOver10, U = window.TCUpdates, A = window.TCAlerts;
+  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall, F = window.RRCFeedback, O = window.TCOver10, U = window.TCUpdates, A = window.TCAlerts, S = window.TCStatements;
   var KEY = "trackclock.v1";
   var LEGACY_KEY = "railrestcrew.v1";
   var OVER10_KEY = "trackclock.over10.v1";
+  var STATEMENTS_KEY = (S && S.STORAGE_KEY) || "trackclock.statements.v1";
   var DEFAULT_SETTINGS = {
     homeTerminal: "", payMode: "hourly", hourlyRate: "", mileRate: "", tripRate: "", basicDayRate: "",
     otAfter8: false, shiftDiff: false, shiftDiffAfternoon: "", shiftDiffNight: "",
@@ -14,7 +15,8 @@
     auMaxDuty: "", auRestHome: "", auRestAway: "", nzMaxDuty: "", nzRestHome: "", nzRestAway: "",
     distanceUnit: "auto",
     craMealsVisible: "auto", craMealRate: 23, craDeductionPct: 50, craReimbursement: "",
-    clearTrackInboxKey: "", clearTrackDeskKey: "", milesOffCurrent: "", courtesyCall: false
+    clearTrackInboxKey: "", clearTrackDeskKey: "", milesOffCurrent: "", courtesyCall: false,
+    alertDrpr: true, alertMiles: true, alertStatements: true
   };
   var DESK_KEY_STORE = (O && O.DESK_KEY_STORAGE) || "trackclock.deskKey";
   var RAILROAD_OPTIONS = ["CPKC", "CN", "VIA Rail", "BNSF", "Union Pacific (UP)", "CSX", "Norfolk Southern (NS)", "Amtrak", "Network Rail", "Aurizon", "Pacific National", "KiwiRail"];
@@ -27,7 +29,7 @@
     ["custom", "Custom / Worldwide — set your own limits"]
   ];
 
-  var state = { trips: [], settings: Object.assign({}, DEFAULT_SETTINGS), crewRoster: [], craManualTrips: [], craOverrides: {}, over10Log: [] };
+  var state = { trips: [], settings: Object.assign({}, DEFAULT_SETTINGS), crewRoster: [], craManualTrips: [], craOverrides: {}, over10Log: [], statements: [] };
   var over10Ui = { tripId: "", draft: null, editing: false, status: "", openUrl: "" };
   var deferredInstall = null;
   var view = "welcome";
@@ -46,6 +48,12 @@
   var milesOffDraft = "";
   var milesCalcAmount = "";
   var updateCheck = { kind: "", text: "", latest: false };
+  var statementUi = { year: 0, month: 0, selected: "", editingId: "", draft: null, packet: "", copied: false };
+  var callCalcUi = {
+    seeded: false, tieDate: "", tieTime: "", restHours: "12", restMins: "0",
+    callMinutes: "120", courtesy: false, terminal: "home",
+    manualDate: "", manualTime: "", manualKind: "call"
+  };
 
   // ---------- storage ----------
   function load() {
@@ -61,7 +69,9 @@
         state.craManualTrips = obj.craManualTrips || [];
         state.craOverrides = obj.craOverrides || {};
         state.over10Log = O ? O.normalizeLog(obj.over10Log || []) : [];
+        if (S) state.statements = S.normalizeList(obj.statements || []);
       }
+      if (S && !state.statements.length) state.statements = S.loadStatements(localStorage);
       if (!state.over10Log.length) {
         try {
           var extra = localStorage.getItem(OVER10_KEY);
@@ -119,9 +129,11 @@
       localStorage.setItem(KEY, JSON.stringify(E.packBook({
         trips: state.trips, settings: state.settings, crewRoster: state.crewRoster,
         craManualTrips: state.craManualTrips, craOverrides: state.craOverrides,
-        over10Log: state.over10Log
+        over10Log: state.over10Log,
+        statements: state.statements
       })));
       localStorage.setItem(OVER10_KEY, JSON.stringify(state.over10Log || []));
+      if (S) S.saveStatements(localStorage, state.statements || []);
       persistDeskKey(state.settings.clearTrackDeskKey);
       return true;
     } catch (e) { toast("Could not save — storage may be full or blocked."); return false; }
@@ -448,68 +460,507 @@
       alert: '<path d="M12 4 L20 18 H4 Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10 v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
       book: '<path d="M6 5 h9 a3 3 0 0 1 3 3 v11 H9 a3 3 0 0 0-3 3 Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 5 v14" stroke="currentColor" stroke-width="1.8"/>',
       update: '<path d="M12 5 v8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 10.5 L12 14 l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M6 18 h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
-      help: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 9.5 a2.5 2.5 0 1 1 3.4 2.3 c-.8.4-1.4 1-1.4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1" fill="currentColor"/>'
+      help: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 9.5 a2.5 2.5 0 1 1 3.4 2.3 c-.8.4-1.4 1-1.4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1" fill="currentColor"/>',
+      calendar: '<rect x="4" y="6" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4 v4 M16 4 v4 M4 10 h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
     };
     return '<svg class="tool-ico" viewBox="0 0 24 24" aria-hidden="true">' + (paths[kind] || paths.help) + "</svg>";
+  }
+  function statementToday() {
+    return S ? S.todayYmd(nowZ()) : todayStr();
+  }
+  function ensureStatementMonth() {
+    if (statementUi.year) return;
+    var today = S ? S.parseYmd(statementToday()) : null;
+    var d = today ? today.date : nowZ();
+    statementUi.year = d.getFullYear();
+    statementUi.month = d.getMonth();
+    if (!statementUi.selected) statementUi.selected = statementToday();
+  }
+  function statementTypeLabel(id) {
+    return S ? S.typeById(id).label : id;
+  }
+  function statementStatusLabel(id) {
+    return S ? S.statusById(id).label : id;
+  }
+  function statementField(id, label, value, extra) {
+    extra = extra || "";
+    return '<div class="field' + (extra.indexOf("full") >= 0 ? " full" : "") + '"><label for="' + id + '">' + label + "</label>" +
+      '<input id="' + id + '" name="' + id + '" value="' + esc(value || "") + '"' + extra.replace("full", "") + "></div>";
+  }
+  function statementArea(id, label, value) {
+    return '<div class="field full"><label for="' + id + '">' + label + "</label>" +
+      '<textarea id="' + id + '" name="' + id + '">' + esc(value || "") + "</textarea></div>";
+  }
+  function statementSelect(id, label, value, options) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label><select id="' + id + '" name="' + id + '">' +
+      options.map(function (opt) {
+        return '<option value="' + esc(opt.id) + '"' + (opt.id === value ? " selected" : "") + ">" + esc(opt.label) + "</option>";
+      }).join("") + "</select></div>";
+  }
+  function readStatementForm(form) {
+    if (!form || !S) return statementUi.draft;
+    var draft = S.normalizeStatement(statementUi.draft || {});
+    function val(id) {
+      var el = form.querySelector("#" + id);
+      return el ? String(el.value || "").trim() : "";
+    }
+    draft.type = val("stmtType") || draft.type;
+    draft.status = val("stmtStatus") || draft.status;
+    draft.eventDate = val("stmtEventDate") || draft.eventDate;
+    draft.statementDate = val("stmtStatementDate");
+    draft.statementTime = val("stmtStatementTime");
+    draft.noticeDate = val("stmtNoticeDate");
+    draft.decisionDate = val("stmtDecisionDate");
+    draft.grievanceDate = val("stmtGrievanceDate");
+    draft.investigatingOfficer = val("stmtOfficer");
+    draft.location = val("stmtLocation");
+    draft.unionRep = val("stmtUnionRep");
+    draft.unionContact = val("stmtUnionContact");
+    draft.train = val("stmtTrain");
+    draft.leadUnit = val("stmtLeadUnit");
+    draft.subdivision = val("stmtSubdivision");
+    draft.milepost = val("stmtMilepost");
+    draft.onDuty = val("stmtOnDuty");
+    draft.tieUp = val("stmtTieUp");
+    draft.hoursOnDuty = val("stmtHours");
+    draft.restBooked = val("stmtRest");
+    draft.terminal = val("stmtTerminal");
+    draft.crewWitnesses = val("stmtCrew");
+    draft.rtcNotes = val("stmtRtc");
+    draft.conditions = val("stmtConditions");
+    draft.articles = val("stmtArticles");
+    draft.notes = val("stmtNotes");
+    S.CHECKLIST.forEach(function (item) {
+      var box = form.querySelector("#stmtCheck-" + item.id);
+      draft.checklist[item.id] = !!(box && box.checked);
+    });
+    if (!draft.grievanceDate) draft.grievanceDate = S.grievanceDeadline(draft.decisionDate || draft.eventDate);
+    return S.normalizeStatement(draft);
+  }
+  function persistStatementDraft() {
+    var form = document.getElementById("statement-form");
+    if (form) statementUi.draft = readStatementForm(form);
+  }
+  function openStatementDb() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB || !S) { reject(new Error("Local file storage is not available.")); return; }
+      var req = indexedDB.open(S.IDB_NAME, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(S.IDB_STORE)) db.createObjectStore(S.IDB_STORE, { keyPath: "id" });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error("Could not open local file storage.")); };
+    });
+  }
+  function idbPut(record) {
+    return openStatementDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(S.IDB_STORE, "readwrite");
+        tx.objectStore(S.IDB_STORE).put(record);
+        tx.oncomplete = function () { resolve(record); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function idbGet(id) {
+    return openStatementDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(S.IDB_STORE, "readonly");
+        var req = tx.objectStore(S.IDB_STORE).get(id);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+  function idbDelete(id) {
+    return openStatementDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(S.IDB_STORE, "readwrite");
+        tx.objectStore(S.IDB_STORE).delete(id);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function fileToDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || "")); };
+      reader.onerror = function () { reject(reader.error || new Error("Could not read that file.")); };
+      reader.readAsDataURL(file);
+    });
+  }
+  function statementCalendarHtml() {
+    if (!S) return "";
+    ensureStatementMonth();
+    var today = statementToday();
+    var cells = S.monthGrid(statementUi.year, statementUi.month);
+    var days = cells.map(function (dateStr) {
+      if (!dateStr) return '<div class="stmt-day empty" aria-hidden="true"></div>';
+      var badges = S.badgesForDate(state.statements, dateStr);
+      var cls = "stmt-day" + (dateStr === today ? " today" : "") + (dateStr === statementUi.selected ? " selected" : "");
+      var dots = badges.map(function (kind) { return '<i class="stmt-dot ' + esc(stmtTone(kind)) + '"></i>'; }).join("");
+      return '<button type="button" class="' + cls + '" data-action="statement-day" data-date="' + esc(dateStr) + '" aria-label="' + esc(dateStr) + '">' +
+        '<span class="n">' + Number(dateStr.slice(8, 10)) + '</span><span class="stmt-dots">' + dots + "</span></button>";
+    }).join("");
+    return '<div class="stmt-cal-head">' +
+      '<button type="button" class="btn secondary small" data-action="statement-month" data-delta="-1" aria-label="Previous month">‹</button>' +
+      "<h3>" + esc(S.monthLabel(statementUi.year, statementUi.month)) + "</h3>" +
+      '<button type="button" class="btn secondary small" data-action="statement-month" data-delta="1" aria-label="Next month">›</button></div>' +
+      '<div class="stmt-week">' + S.WEEKDAYS.map(function (d) { return "<span>" + d + "</span>"; }).join("") + "</div>" +
+      '<div class="stmt-grid">' + days + "</div>" +
+      '<div class="stmt-legend">' +
+      '<span><i class="stmt-dot statement"></i>Statement</span>' +
+      '<span><i class="stmt-dot notice-mark"></i>Notice</span>' +
+      '<span><i class="stmt-dot witness"></i>Witness</span>' +
+      '<span><i class="stmt-dot grievance"></i>Grievance deadline</span></div>';
+  }
+  function statementRow(s) {
+    s = S.normalizeStatement(s);
+    var next = S.nextDate(s, statementToday());
+    return '<article class="stmt-row ' + esc(stmtTone(s.type)) + '"><h3>' + esc(statementTypeLabel(s.type)) +
+      ' <span class="stmt-badge ' + esc(stmtTone(s.type)) + '">' + esc(statementStatusLabel(s.status)) + "</span></h3>" +
+      "<p>" + esc(s.eventDate || "No date") + (s.train ? " · " + esc(s.train) : "") +
+      (s.location ? " · " + esc(s.location) : "") +
+      "<br>Next date: " + esc(next || "—") +
+      (s.grievanceDate ? " · 60-day grievance deadline " + esc(s.grievanceDate) : "") + "</p>" +
+      '<div class="actions" style="margin-top:8px"><button type="button" class="btn amber small" data-action="statement-open" data-id="' + esc(s.id) + '">Open packet</button></div></article>';
+  }
+  function statementDayPanel() {
+    if (!S) return "";
+    ensureStatementMonth();
+    var dateStr = statementUi.selected || statementToday();
+    var hits = S.eventsOnDate(state.statements, dateStr);
+    var seen = {};
+    var rows = hits.filter(function (hit) {
+      if (seen[hit.statement.id]) return false;
+      seen[hit.statement.id] = true;
+      return true;
+    }).map(function (hit) { return statementRow(hit.statement); }).join("");
+    var typeBtns = S.TYPES.map(function (t) {
+      return '<button type="button" class="btn secondary small" data-action="statement-new" data-type="' + esc(t.id) + '" data-date="' + esc(dateStr) + '">' + esc(t.label) + "</button>";
+    }).join("");
+    return '<div class="card" id="statement-day-panel"><h2>' + esc(dateStr) + "</h2>" +
+      '<p class="small" style="margin-top:0">Tap a type to log it on this day. TrackClock fills the 60-day grievance filing deadline from the event or decision date.</p>' +
+      '<div class="actions" style="margin-top:0">' + typeBtns + "</div>" +
+      (rows || '<p class="empty" style="padding:12px 0">No statements or deadlines on this day yet.</p>') + "</div>";
+  }
+  function statementUpcomingHtml() {
+    if (!S) return "";
+    var rows = S.upcomingStatements(state.statements, statementToday());
+    return '<div class="card" id="statement-upcoming"><h2>Upcoming &amp; Active Statements</h2>' +
+      (rows.length ? rows.map(statementRow).join("") : '<p class="empty" style="padding:12px 0">No upcoming statements yet. Tap a calendar day to log a notice, investigation, witness follow-up, or grievance deadline.</p>') +
+      "</div>";
+  }
+  function stmtTone(kind) {
+    return kind === "notice" ? "notice-mark" : kind;
+  }
+  function statementCalendarCard() {
+    var openBtn = view === "statements"
+      ? ""
+      : '<div class="actions"><button type="button" class="btn amber" data-view="statements">Open Statement Calendar</button></div>';
+    return '<section class="card tool-card" id="statement-calendar-card"><h2>' + toolIcon("calendar") + 'Statement Calendar <span class="pill info">v' + esc(currentAppVersion()) + "</span></h2>" +
+      '<p class="small" style="margin-top:0">Track Formal Investigations, notices, witness follow-ups, and 60-day grievance deadlines. Everything stays on this device.</p>' +
+      statementCalendarHtml() +
+      openBtn + "</section>" +
+      statementDayPanel() +
+      statementUpcomingHtml();
+  }
+  function statementTripButtons() {
+    var recent = E.sortTrips(state.trips).slice(-8).reverse();
+    if (!recent.length) return '<p class="small muted">No saved trips yet. Log a trip first, then pull the train and shift facts here.</p>';
+    return '<div class="actions" style="margin-top:0">' + recent.map(function (t) {
+      return '<button type="button" class="btn secondary small" data-action="statement-pull-trip" data-id="' + esc(t.id) + '">Pull from Logged Trip · ' +
+        esc(t.train || "Trip") + " · " + esc(t.date || "") + "</button>";
+    }).join("") + "</div>";
+  }
+  function statementLibraryLinks() {
+    var groups = (A && A.AGREEMENT_LIBRARY) || [];
+    var items = [];
+    groups.forEach(function (g) {
+      (g.links || []).forEach(function (link) {
+        items.push('<li><a href="' + esc(link.href) + '" target="_blank" rel="noopener noreferrer">' + esc(link.label) + "</a></li>");
+      });
+    });
+    return '<p class="small">Link the rule or article to the Collective Agreement &amp; Awards Library.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn secondary small" data-action="statement-open-library">Open Agreement &amp; Awards Library</button></div>' +
+      (items.length ? '<ul class="agree-links">' + items.join("") + "</ul>" : "");
+  }
+  function statementFormHtml(draft) {
+    draft = S.normalizeStatement(draft);
+    var checks = S.CHECKLIST.map(function (item) {
+      return '<label class="check"><input type="checkbox" id="stmtCheck-' + item.id + '"' + (draft.checklist[item.id] ? " checked" : "") + "> " + esc(item.label) + "</label>";
+    }).join("");
+    var files = (draft.attachments || []).map(function (a) {
+      return '<div class="stmt-file"><span>' + esc(a.name) + " · " + Math.max(1, Math.round((a.size || 0) / 1024)) + " KB</span>" +
+        '<span><button type="button" class="btn secondary small" data-action="statement-file-open" data-id="' + esc(a.id) + '">Open</button> ' +
+        '<button type="button" class="btn secondary small" data-action="statement-file-remove" data-id="' + esc(a.id) + '">Remove</button></span></div>';
+    }).join("");
+    return '<form id="statement-form" class="card" autocomplete="off"><h2>Evidence &amp; Easily Obtained Info Packet</h2>' +
+      '<p class="small" style="margin-top:0">Fill what you can before the statement. Saved locally on this device.</p>' +
+      "<h3>Incident &amp; Notice Details</h3><div class=\"grid\">" +
+      statementSelect("stmtType", "Type", draft.type, S.TYPES) +
+      statementSelect("stmtStatus", "Status", draft.status, S.STATUSES) +
+      statementField("stmtEventDate", "Event date", draft.eventDate, ' type="date"') +
+      statementField("stmtStatementDate", "Statement date", draft.statementDate, ' type="date"') +
+      statementField("stmtStatementTime", "Statement time", draft.statementTime, ' placeholder="14:30"') +
+      statementField("stmtNoticeDate", "Notice received date", draft.noticeDate, ' type="date"') +
+      statementField("stmtDecisionDate", "Decision date", draft.decisionDate, ' type="date"') +
+      statementField("stmtGrievanceDate", "60-day grievance filing deadline", draft.grievanceDate, ' type="date"') +
+      statementField("stmtOfficer", "Investigating officer", draft.investigatingOfficer) +
+      statementField("stmtLocation", "Location / terminal", draft.location) +
+      statementField("stmtUnionRep", "Union rep name", draft.unionRep) +
+      statementField("stmtUnionContact", "Union rep contact", draft.unionContact) +
+      "</div>" +
+      "<h3>Train &amp; Shift Facts</h3>" +
+      statementTripButtons() +
+      '<div class="grid" style="margin-top:10px">' +
+      statementField("stmtTrain", "Train ID / job symbol", draft.train) +
+      statementField("stmtLeadUnit", "Lead unit / locomotive", draft.leadUnit) +
+      statementField("stmtSubdivision", "Subdivision", draft.subdivision) +
+      statementField("stmtMilepost", "Milepost", draft.milepost) +
+      statementField("stmtOnDuty", "On-duty time", draft.onDuty) +
+      statementField("stmtTieUp", "Tie-up time", draft.tieUp) +
+      statementField("stmtHours", "Total hours on duty", draft.hoursOnDuty) +
+      statementField("stmtRest", "Rest booked", draft.restBooked) +
+      statementField("stmtTerminal", "Terminal (Home/AFHT)", draft.terminal) +
+      "</div>" +
+      "<h3>People &amp; Records</h3><div class=\"grid\">" +
+      statementArea("stmtCrew", "Crew members &amp; witnesses (names/roles)", draft.crewWitnesses) +
+      statementArea("stmtRtc", "RTC / dispatcher &amp; radio channel notes", draft.rtcNotes) +
+      statementArea("stmtConditions", "Weather / track conditions", draft.conditions) +
+      statementArea("stmtArticles", "Rule or collective agreement articles referenced", draft.articles) +
+      "</div>" +
+      statementLibraryLinks() +
+      "<h3>Evidence Checklist &amp; Attachments / Notes</h3>" +
+      '<div class="stmt-check">' + checks + "</div>" +
+      statementArea("stmtNotes", "Freeform notes", draft.notes) +
+      '<div class="stmt-local">Photos and files are saved locally on this device only. Each file must be 1.5 MB or smaller, up to 6 files and 8 MB per statement.</div>' +
+      '<div class="field full"><label for="stmtFile">Add photo or file</label><input type="file" id="stmtFile" accept="image/*,.pdf,.txt,.csv"></div>' +
+      (files ? '<div class="stmt-files">' + files + "</div>" : "") +
+      '<div class="actions"><button type="submit" class="btn amber">Save statement</button>' +
+      '<button type="button" class="btn secondary" data-action="statement-copy">Copy Evidence Summary</button>' +
+      '<button type="button" class="btn secondary" data-action="statement-print">Print packet</button>' +
+      '<button type="button" class="btn secondary" data-action="statement-cancel">Back to calendar</button>' +
+      (statementUi.editingId ? '<button type="button" class="btn danger" data-action="statement-delete">Delete statement</button>' : "") +
+      "</div></form>" +
+      (statementUi.packet ? '<div class="card" id="statement-packet-card"><h2>Statement &amp; Evidence Packet</h2><pre class="stmt-packet" id="statement-packet">' + esc(statementUi.packet) + "</pre></div>" : "");
+  }
+  function renderStatements() {
+    if (!S) return renderUtility();
+    ensureStatementMonth();
+    var body = statementUi.draft
+      ? statementFormHtml(statementUi.draft)
+      : statementCalendarCard();
+    return '<div class="card"><h2>Statement Calendar &amp; Evidence Tracker</h2>' +
+      '<p class="small" style="margin-top:0">A pocket calendar for investigations, notices, witness follow-ups, and grievance deadlines. Packets stay on this phone so you can copy them to your union rep or ClearTrack.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn secondary" data-view="utility">Back to Utility</button></div></div>' +
+      body + disclaimer();
+  }
+  function startStatement(dateStr, type) {
+    if (!S) return;
+    statementUi.selected = dateStr || statementToday();
+    statementUi.editingId = "";
+    statementUi.draft = S.blankStatement(statementUi.selected, type || "statement");
+    statementUi.packet = "";
+    go("statements");
+  }
+  function openStatement(id) {
+    if (!S) return;
+    var found = S.findStatement(state.statements, id);
+    if (!found) return;
+    statementUi.editingId = found.id;
+    statementUi.draft = found;
+    statementUi.selected = found.eventDate || statementUi.selected;
+    statementUi.packet = S.evidenceSummary(found);
+    go("statements");
+  }
+  function saveStatementDraft() {
+    if (!S) return;
+    persistStatementDraft();
+    if (!statementUi.draft || !statementUi.draft.eventDate) { toast("Add the event date before saving."); return; }
+    state.statements = S.upsertStatement(state.statements, statementUi.draft);
+    statementUi.editingId = statementUi.draft.id;
+    statementUi.draft = S.findStatement(state.statements, statementUi.editingId);
+    statementUi.packet = S.evidenceSummary(statementUi.draft);
+    save();
+    toast("Statement saved on this device");
+    render();
+  }
+  function welcomeLaunchCards() {
+    return '<div class="card" id="welcome-launch"><h2>Quick launch</h2>' +
+      '<p class="small" style="margin-top:0">Jump straight to the pocket tools crews use on a night shift.</p>' +
+      '<div class="launch-grid">' +
+      '<button type="button" class="launch-card" data-view="now">' + toolIcon("call") + "<b>Status</b><span>Live duty, rest, and availability.</span></button>" +
+      '<button type="button" class="launch-card" data-view="log">' + toolIcon("miles") + "<b>Log trip</b><span>Fast on-duty and tie-up entry.</span></button>" +
+      '<button type="button" class="launch-card" data-view="book">' + toolIcon("book") + "<b>Time Book</b><span>Saved trips, claims, and Over-10 log.</span></button>" +
+      '<button type="button" class="launch-card" data-view="utility">' + toolIcon("call") + "<b>Utility</b><span>Call figure, miles, and Statement Calendar.</span></button>" +
+      '<button type="button" class="launch-card" data-view="alerts">' + toolIcon("alert") + "<b>Message Centre</b><span>DRPR, mileage, and statement deadline alerts.</span></button>" +
+      '<button type="button" class="launch-card" data-view="library">' + libraryBookIcon() + "<b>Library</b><span>Collective agreements and awards.</span></button>" +
+      '<button type="button" class="launch-card" data-view="statements">' + toolIcon("calendar") + "<b>Statement Calendar</b><span>Investigations, notices, and 60-day grievance dates.</span></button>" +
+      '<button type="button" class="launch-card" data-view="updates">' + toolIcon("update") + "<b>Updates</b><span>Check for Updates and read what changed.</span></button>" +
+      "</div></div>";
   }
   function renderWelcome() {
     var unread = A ? A.unreadAlerts(currentAlerts(), localStorage).length : 0;
     return welcomeHeroArt() +
       '<section class="hero welcome-hero"><div class="label">Welcome to TrackClock</div>' +
       '<div class="big">Duty, rest, and miles in one pocket logbook</div>' +
-      '<div class="sub">TrackClock helps rail crews log trips, watch rest and duty limits, see a post-book-off call figure, count 48-hour miles, and get DRPR and TCRC heads-ups. Trip logs stay on this phone.</div>' +
+      '<div class="sub">TrackClock helps rail crews log trips, watch rest and duty limits, see a post-book-off call figure, count 48-hour miles, track statements, and get DRPR and TCRC heads-ups. Trip logs stay on this phone.</div>' +
       '<div class="actions"><button type="button" class="btn amber" data-view="now">Open Status</button>' +
       '<button type="button" class="btn secondary" style="color:#ffffff;border-color:#ffffff" data-view="utility">Open Utility</button></div></section>' +
+      welcomeLaunchCards() +
       '<div class="card"><h2>What TrackClock does</h2>' +
       '<ul class="updates-list">' +
       "<li>Rest and duty tracking against the rulebook you pick. Canada DRPR is the default.</li>" +
       "<li>Post-book-off Call Figure with Rest Up Time, call-time presets, and an optional 30-min courtesy call.</li>" +
       "<li>48-Hour Miles Calculator for 1,075 / 2,150 / 3,225 chargeable miles.</li>" +
+      "<li>Statement Calendar and Evidence Tracker for investigations, notices, and 60-day grievance deadlines.</li>" +
       "<li>DRPR and TCRC alerts when duty, rest, or mileage rest is approaching.</li>" +
-      "<li>Collective agreement and award references in the Utility tab.</li>" +
+      "<li>Collective agreement and award references in the Library.</li>" +
       "</ul>" +
-      (unread ? '<p class="small"><b>' + unread + " unread alert" + (unread === 1 ? "" : "s") + '</b> in Utility.</p>' : "") +
+      (unread ? '<p class="small"><b>' + unread + " unread message" + (unread === 1 ? "" : "s") + '</b> in Message Centre.</p>' : "") +
       '<div class="actions"><button type="button" class="btn" data-view="now">Open the main tracker</button>' +
-      '<button type="button" class="btn secondary" data-view="utility">Open Utility tools</button></div></div>' +
+      '<button type="button" class="btn secondary" data-view="utility">Open Utility tools</button>' +
+      '<button type="button" class="btn secondary" data-view="alerts">Open Message Centre</button>' +
+      '<button type="button" class="btn secondary" data-view="library">Open Library</button>' +
+      '<button type="button" class="btn secondary" data-view="statements">Open Statement Calendar</button></div></div>' +
       shareCard() +
       '<div class="card" id="welcome-install-card"><h2>Add to Home Screen</h2>' +
       '<p class="small" style="margin-top:0">Install TrackClock so it opens like an app and works offline.</p>' +
       '<div class="actions" style="margin-top:0"><button type="button" class="btn amber" data-action="install-open">Add to Home Screen</button></div></div>' +
       disclaimer();
   }
+  function lastClosedTrip() {
+    var sorted = E.sortTrips(state.trips).filter(function (t) { return t.offDuty; });
+    return sorted.length ? sorted[sorted.length - 1] : null;
+  }
+  function seedCallCalc(forceTrip) {
+    var trip = lastClosedTrip();
+    if (callCalcUi.seeded && !forceTrip) return;
+    var now = nowZ();
+    if (trip && (forceTrip || !callCalcUi.tieDate)) {
+      callCalcUi.tieDate = trip.offDate || (trip.offDuty || "").slice(0, 10) || todayStr(now);
+      callCalcUi.tieTime = trip.offTime || (trip.offDuty || "").slice(11, 16) || timeStr(now);
+      if (trip.bookedRest != null && trip.bookedRest !== "") {
+        var parts = E.splitHours ? E.splitHours(trip.bookedRest) : { hours: Math.floor(Number(trip.bookedRest) || 0), minutes: 0 };
+        callCalcUi.restHours = String(parts.hours || 0);
+        callCalcUi.restMins = String(parts.minutes || 0);
+      }
+      callCalcUi.terminal = trip.terminalType === "away" ? "away" : "home";
+    } else if (!callCalcUi.tieDate) {
+      callCalcUi.tieDate = todayStr(now);
+      callCalcUi.tieTime = timeStr(now);
+    }
+    if (state.settings.callLeadMinutes !== "" && state.settings.callLeadMinutes != null) {
+      callCalcUi.callMinutes = String(state.settings.callLeadMinutes);
+    } else {
+      callCalcUi.callMinutes = String(A ? A.suggestedCallMinutes(callCalcUi.terminal) : 120);
+    }
+    callCalcUi.courtesy = !!state.settings.courtesyCall;
+    callCalcUi.seeded = true;
+  }
+  function readCallCalcForm() {
+    var form = document.getElementById("call-figure-form");
+    if (!form) return callCalcUi;
+    function val(id) {
+      var el = form.querySelector("#" + id);
+      return el ? String(el.value || "").trim() : "";
+    }
+    callCalcUi.tieDate = val("callTieDate") || callCalcUi.tieDate;
+    callCalcUi.tieTime = val("callTieTime") || callCalcUi.tieTime;
+    callCalcUi.restHours = val("callRestHours");
+    callCalcUi.restMins = val("callRestMins");
+    callCalcUi.callMinutes = val("callLeadMinutesLive");
+    var courtesy = form.querySelector("#courtesyCall");
+    callCalcUi.courtesy = !!(courtesy && courtesy.checked);
+    callCalcUi.manualDate = val("callManualDate");
+    callCalcUi.manualTime = val("callManualTime");
+    var kind = form.querySelector("#callManualKind");
+    callCalcUi.manualKind = kind && kind.value === "onduty" ? "onduty" : "call";
+    return callCalcUi;
+  }
+  function callCalcDate(dateStr, timeStrValue) {
+    var time = normalizeTime(timeStrValue) || timeStrValue;
+    if (!dateStr || !time || !validTime(time)) return null;
+    return R.parseLocal(dateStr + "T" + time);
+  }
+  function currentCallFigure() {
+    seedCallCalc(false);
+    var tie = callCalcDate(callCalcUi.tieDate, callCalcUi.tieTime);
+    var booked = E.joinHours ? E.joinHours(callCalcUi.restHours, callCalcUi.restMins) : Number(callCalcUi.restHours);
+    var rs = rules();
+    var mandatory = callCalcUi.terminal === "away" ? rs.restAway : rs.restHome;
+    var manual = callCalcDate(callCalcUi.manualDate || callCalcUi.tieDate, callCalcUi.manualTime);
+    if (!A || !tie) return { ok: false, reason: "Enter a tie-up date and time." };
+    return A.computeCallFigure({
+      tieUpMs: tie.getTime(),
+      bookedRestHours: booked == null ? 0 : booked,
+      mandatoryRestHours: mandatory,
+      callMinutes: callCalcUi.callMinutes,
+      courtesy: callCalcUi.courtesy,
+      manualMs: manual ? manual.getTime() : null,
+      manualKind: callCalcUi.manualKind,
+      nowMs: nowZ().getTime()
+    });
+  }
+  function callFigureWhen(ms) {
+    return ms == null || !isFinite(ms) ? "—" : clock(new Date(ms));
+  }
+  function paintCallFigureLive() {
+    readCallCalcForm();
+    var fig = currentCallFigure();
+    var restUp = document.getElementById("call-rest-up");
+    var legalAt = document.getElementById("call-legal-at");
+    var courtesyAt = document.getElementById("call-courtesy-at");
+    var callLeft = document.getElementById("call-count-call");
+    var dutyLeft = document.getElementById("call-count-duty");
+    var restLeft = document.getElementById("call-count-rest");
+    var status = document.getElementById("call-legal-status");
+    if (!fig.ok) {
+      if (status) { status.textContent = fig.reason || "Enter a tie-up date and time."; status.className = "notice"; }
+      return;
+    }
+    if (restUp) restUp.textContent = callFigureWhen(fig.restUpMs);
+    if (legalAt) legalAt.textContent = callFigureWhen(fig.earliestLegalCallMs);
+    if (courtesyAt) courtesyAt.textContent = fig.courtesyCallMs ? callFigureWhen(fig.courtesyCallMs) : "Off";
+    if (callLeft) callLeft.textContent = A.formatCountdown(fig.countdownCallMs);
+    if (dutyLeft) dutyLeft.textContent = A.formatCountdown(fig.countdownOnDutyMs);
+    if (restLeft) restLeft.textContent = A.formatCountdown(fig.countdownRestMs);
+    $all("#call-figure-card [data-action='call-rest-preset']").forEach(function (btn) {
+      btn.classList.toggle("on", Number(callCalcUi.restHours) === Number(btn.dataset.hours) && Number(callCalcUi.restMins || 0) === 0);
+    });
+    $all("#call-figure-card [data-action='call-preset']").forEach(function (btn) {
+      btn.classList.toggle("on", Number(callCalcUi.callMinutes) === Number(btn.dataset.minutes));
+    });
+    if (status) {
+      status.textContent = fig.legalText;
+      status.className = fig.legal === false ? "notice over" : fig.legal === true ? "notice info" : "notice";
+    }
+  }
   function utilityCallFigure() {
-    var st = E.status(state.trips, nowZ(), state.settings);
-    var card = callFigureCard(st);
-    if (card) return card;
-    return '<section class="card tool-card" id="call-figure-card"><h2>' + toolIcon("call") + 'Call Figure after book-off</h2>' +
-      '<p class="small" style="margin:0">After you tie up, this card shows Rest Up Time, Earliest Call Figure, call-time presets, and the optional 30-min courtesy call.</p></section>';
+    return callFigureCard();
   }
   function renderUtility() {
-    var alerts = currentAlerts();
-    if (A) A.markSeen(alerts, localStorage);
-    var list = alerts.length
-      ? alerts.map(function (a) {
-          return '<article class="alert-row ' + esc(a.level || "") + '"><h3>' + esc(a.title) + "</h3><p>" + esc(a.body) + "</p></article>";
-        }).join("")
-      : '<p class="empty" style="padding:12px 0">No duty, rest, or miles-off heads-ups right now.</p>';
     var meals = E.craMealsVisible(state.settings)
       ? '<div class="card"><h2>CRA Meals</h2><p class="small" style="margin-top:0">Canadian TL2 meal estimates stay available here so the main tracker stays uncluttered.</p>' +
         '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="cra">Open CRA Meals</button></div></div>'
       : "";
     return '<div class="card"><h2>Utility</h2>' +
-      '<p class="small" style="margin-top:0">Crew tools and calculators in one place. Status stays focused on the live duty and rest picture.</p></div>' +
+      '<p class="small" style="margin-top:0">Crew tools and utilities in one place: Call Figure, miles, Statement Calendar, CRA meals, share, updates, tip, and help. Heads-ups live in Message Centre. Agreements live in Library.</p></div>' +
       utilityCallFigure() +
       milesCalcCard() +
       milesExplainCard() +
-      '<div class="card tool-card" id="utility-alerts"><h2>' + toolIcon("alert") + 'Crew Alert Center</h2>' + list + "</div>" +
-      agreementLibraryCard() +
+      statementCalendarCard() +
+      meals +
       updateCheckCard() +
-      helpCard() +
       shareCard() +
       installGuideCard() +
-      meals +
-      '<div class="card"><h2>Rules</h2><p class="small" style="margin-top:0">Plain summary of the active rulebook.</p>' +
-      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="rules">Open Rules</button></div></div>' +
+      olderVersionNotice() +
+      helpCard() +
+      supportCard() +
+      feedbackCard() +
       disclaimer();
   }
 
@@ -518,31 +969,45 @@
     return state.settings.milesOffCurrent;
   }
   function currentAlerts() {
-    if (!A) return [];
     var st = E.status(state.trips, nowZ(), state.settings);
-    return A.buildAlerts(st, currentMilesOff());
+    var list = A ? A.buildAlerts(st, currentMilesOff()) : [];
+    if (S && state.settings.alertStatements !== false) list = list.concat(S.statementAlerts(state.statements, statementToday()));
+    return list.filter(function (a) {
+      if (!a) return false;
+      if (a.kind === "miles") return state.settings.alertMiles !== false;
+      if (a.kind === "statement") return state.settings.alertStatements !== false;
+      return state.settings.alertDrpr !== false;
+    });
   }
   function paintAlertsBadge() {
     var badge = $("#alerts-badge");
     var btn = $("#alerts-menu");
     if (!badge || !A) return;
-    var unread = A.unreadAlerts(currentAlerts(), localStorage).length;
-    badge.hidden = unread < 1;
-    badge.textContent = unread > 9 ? "9+" : String(unread);
-    if (btn) btn.classList.toggle("has-unread", unread > 0);
+    var alerts = currentAlerts();
+    var unread = A.unreadAlerts(alerts, localStorage).length;
+    var active = alerts.length;
+    var count = unread || active;
+    badge.hidden = count < 1;
+    badge.textContent = count > 9 ? "9+" : String(count);
+    if (btn) {
+      btn.classList.toggle("has-unread", count > 0);
+      btn.classList.toggle("active", view === "alerts");
+    }
+    var libBtn = $("#library-menu");
+    if (libBtn) libBtn.classList.toggle("active", view === "library");
   }
   function alertsStatusCard() {
     var alerts = currentAlerts();
     var unread = A ? A.unreadAlerts(alerts, localStorage).length : 0;
     var miles = A ? A.milesOffStatus(currentMilesOff()) : null;
-    return '<div class="card" id="alerts-status-card"><h2>Message / Alert Center' +
+    return '<div class="card" id="alerts-status-card"><h2>Message Centre' +
       (unread ? ' <span class="pill warn">' + unread + " new</span>" : "") + "</h2>" +
       '<p class="small" style="margin-top:0">' +
       (alerts.length
         ? alerts.length + " heads-up" + (alerts.length === 1 ? "" : "s") + " for duty, rest, or miles off."
         : "No duty, rest, or miles-off heads-ups right now.") +
       (miles ? " " + esc(miles.text) : "") + "</p>" +
-      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="alerts">Open Message Center</button></div></div>';
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="alerts">Open Message Centre</button></div></div>';
   }
   function restBookedLabel(st) {
     var trip = st && st.lastTrip;
@@ -561,30 +1026,56 @@
     var term = st && st.lastTrip ? st.lastTrip.terminalType : "";
     return A ? A.suggestedCallMinutes(term) : (term === "away" ? 90 : 120);
   }
-  function callFigureCard(st) {
-    if (!st || !st.lastTrip || (st.state !== "resting" && st.state !== "available" && st.state !== "limbo")) return "";
-    var callMins = selectedCallMinutes(st);
-    var courtesy = !!state.settings.courtesyCall;
-    var lead = A ? A.callLeadTotal(callMins, courtesy) : callMins + (courtesy ? 30 : 0);
-    var callAt = st.available ? new Date(st.available.getTime() - lead * 60000) : st.earliestCall;
-    var presets = (A && A.CALL_PRESETS) || [];
-    var chips = presets.map(function (p) {
-      return '<button type="button" class="crew-chip' + (Number(callMins) === p.minutes ? " on" : "") + '" data-action="call-preset" data-minutes="' + p.minutes + '">' + esc(p.label) + "</button>";
+  function callFigureCard() {
+    seedCallCalc(false);
+    var fig = currentCallFigure();
+    var restPills = ((A && A.REST_PRESETS) || [8, 10, 12, 14, 24, 48]).map(function (h) {
+      var on = Number(callCalcUi.restHours) === h && Number(callCalcUi.restMins || 0) === 0;
+      return '<button type="button" class="crew-chip' + (on ? " on" : "") + '" data-action="call-rest-preset" data-hours="' + h + '">' + h + "h</button>";
     }).join("");
-    return '<section class="card tool-card" id="call-figure-card"><h2>' + toolIcon("call") + 'Call Figure after book-off</h2>' +
-      '<div class="miles-off-grid">' +
-      '<div class="hw-cell"><div class="k">Earliest Call Figure</div><div class="v">' + clock(callAt) + "</div></div>" +
-      '<div class="hw-cell"><div class="k">Rest Up Time</div><div class="v">' + clock(st.restUp) + "</div></div>" +
-      '<div class="hw-cell"><div class="k">Available</div><div class="v">' + clock(st.available) + "</div></div></div>" +
-      '<p class="small" style="margin:10px 0 0"><b>Rest booked:</b> ' + esc(restBookedLabel(st)) + ". Tied up " + clock(st.offDutyAt) + ".</p>" +
-      '<p class="small" style="margin:8px 0 0">Call time is the notice before you are available. <b>Articles 57.01 (LE) &amp; 80.01 (CTY) / 2025 Kaplan Award</b>: at least a 90-minute call at the AFHT and at least a 2-hour call at the Home Terminal. The 2018 MOS also covers 30-min courtesy calls. Local terminals can use 2.5, 3.5, or 4 hr.</p>' +
-      '<div class="crew-suggest" style="margin-top:10px">' + chips + "</div>" +
+    var callPills = ((A && A.CALL_CALC_PRESETS) || []).map(function (p) {
+      return '<button type="button" class="crew-chip' + (Number(callCalcUi.callMinutes) === p.minutes ? " on" : "") + '" data-action="call-preset" data-minutes="' + p.minutes + '">' + esc(p.label) + "</button>";
+    }).join("");
+    var last = lastClosedTrip();
+    var statusCls = fig.ok && fig.legal === false ? "notice over" : fig.ok && fig.legal === true ? "notice info" : "notice";
+    return '<section class="card tool-card" id="call-figure-card"><h2>' + toolIcon("call") + 'Time &amp; Call Figure Calculator</h2>' +
+      '<p class="small" style="margin-top:0">Call Figure after book-off. Enter tie-up, rest, and call window — even with no trip logged. Results update as you type.</p>' +
+      '<div class="miles-off-grid call-figure-results">' +
+      '<div class="hw-cell"><div class="k">Rest Up Time</div><div class="v" id="call-rest-up">' + (fig.ok ? callFigureWhen(fig.restUpMs) : "—") + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Earliest Legal Call Time</div><div class="v" id="call-legal-at">' + (fig.ok ? callFigureWhen(fig.earliestLegalCallMs) : "—") + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Courtesy Call Time</div><div class="v" id="call-courtesy-at">' + (fig.ok && fig.courtesyCallMs ? callFigureWhen(fig.courtesyCallMs) : "Off") + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Until Rest Up</div><div class="v" id="call-count-rest">' + (fig.ok && A ? A.formatCountdown(fig.countdownRestMs) : "—") + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Until call</div><div class="v" id="call-count-call">' + (fig.ok && A ? A.formatCountdown(fig.countdownCallMs) : "—") + "</div></div>" +
+      '<div class="hw-cell"><div class="k">Until on-duty</div><div class="v" id="call-count-duty">' + (fig.ok && A ? A.formatCountdown(fig.countdownOnDutyMs) : "—") + "</div></div></div>" +
+      '<div class="' + statusCls + '" id="call-legal-status" role="status" style="margin-top:10px">' + esc(fig.ok ? fig.legalText : (fig.reason || "Enter a tie-up date and time.")) + "</div>" +
       '<form id="call-figure-form" autocomplete="off">' +
+      "<h3>Tie-Up Date &amp; Time</h3>" +
+      '<div class="grid"><div class="field"><label for="callTieDate">Tie-up date</label><input type="date" id="callTieDate" value="' + esc(callCalcUi.tieDate) + '"></div>' +
+      '<div class="field"><label for="callTieTime">Tie-up time</label><input class="time24" id="callTieTime" inputmode="numeric" placeholder="14:30" value="' + esc(callCalcUi.tieTime) + '"></div></div>' +
+      '<div class="actions"><button type="button" class="btn secondary small" data-action="call-use-last"' + (last ? "" : " disabled") + ">Use Last Logged Trip</button>" +
+      '<button type="button" class="btn secondary small" data-action="call-use-now">Now</button></div>' +
+      '<div class="crew-suggest" style="margin-top:8px">' +
+      '<button type="button" class="crew-chip' + (callCalcUi.terminal !== "away" ? " on" : "") + '" data-action="call-terminal" data-term="home">Home</button>' +
+      '<button type="button" class="crew-chip' + (callCalcUi.terminal === "away" ? " on" : "") + '" data-action="call-terminal" data-term="away">AFHT</button></div>' +
+      "<h3>Rest Booked</h3>" +
+      '<div class="crew-suggest">' + restPills + "</div>" +
+      '<div class="grid" style="margin-top:8px"><div class="field"><label for="callRestHours">Hours</label><input type="number" id="callRestHours" min="0" max="72" inputmode="numeric" value="' + esc(callCalcUi.restHours) + '"></div>' +
+      '<div class="field"><label for="callRestMins">Minutes</label><input type="number" id="callRestMins" min="0" max="59" inputmode="numeric" value="' + esc(callCalcUi.restMins) + '"></div></div>' +
+      "<h3>Call Window</h3>" +
+      '<p class="small" style="margin-top:0"><b>Articles 57.01 (LE) &amp; 80.01 (CTY) / 2025 Kaplan Award</b>: 90m AFHT, 2h Home, plus 2.5h, 3.5h, and 4h local windows.</p>' +
+      '<div class="crew-suggest">' + callPills + "</div>" +
       '<div class="field" style="margin-top:10px"><label for="callLeadMinutesLive">Custom call time (minutes)</label>' +
-      '<input type="number" id="callLeadMinutesLive" name="callLeadMinutes" min="0" max="720" step="5" inputmode="numeric" value="' + esc(String(callMins)) + '"></div>' +
-      '<label class="check" style="margin-top:8px"><input type="checkbox" id="courtesyCall" name="courtesyCall"' + (courtesy ? " checked" : "") + '> 30-min courtesy call</label>' +
+      '<input type="number" id="callLeadMinutesLive" name="callLeadMinutes" min="0" max="720" step="5" inputmode="numeric" value="' + esc(String(callCalcUi.callMinutes)) + '"></div>' +
+      '<label class="check" style="margin-top:8px"><input type="checkbox" id="courtesyCall" name="courtesyCall"' + (callCalcUi.courtesy ? " checked" : "") + "> 30-min courtesy call</label>" +
+      "<h3>Manual Call-In / On-Duty Time</h3>" +
+      '<p class="small" style="margin-top:0">When crew calling phones, type the call or on-duty time to check rest and see the countdown.</p>' +
+      '<div class="field"><label for="callManualKind">This time is</label><select id="callManualKind">' +
+      '<option value="call"' + (callCalcUi.manualKind !== "onduty" ? " selected" : "") + ">Call-in time</option>" +
+      '<option value="onduty"' + (callCalcUi.manualKind === "onduty" ? " selected" : "") + ">On-duty time</option></select></div>" +
+      '<div class="grid" style="margin-top:8px"><div class="field"><label for="callManualDate">Date</label><input type="date" id="callManualDate" value="' + esc(callCalcUi.manualDate || callCalcUi.tieDate) + '"></div>' +
+      '<div class="field"><label for="callManualTime">Call-in / on-duty time</label><input class="time24" id="callManualTime" inputmode="numeric" placeholder="16:00" value="' + esc(callCalcUi.manualTime) + '"></div></div>' +
       '<div class="actions"><button type="submit" class="btn amber">Save call time</button></div></form>' +
-      '<p class="small muted" style="margin-bottom:0">Earliest Call Figure = Available minus call time' + (courtesy ? " and the 30-min courtesy call" : "") + ". After tie-up you usually have 60 minutes to revise the rest you booked. Always check local terminal rules.</p></section>";
+      '<p class="small muted" style="margin-bottom:0">Earliest Call Figure / Earliest Legal Call Time = Rest Up minus the call window. Courtesy Call Time is 30 minutes before that when the courtesy toggle is on. Booked rest can delay Rest Up and never shorten mandatory rest. After tie-up you usually have 60 minutes to revise the rest you booked. Always check local terminal rules.</p></section>';
   }
   function milesExplainCard() {
     return '<section class="card" id="miles-explain-card"><h2>48-Hour Miles &amp; Rest Explained</h2>' +
@@ -633,7 +1124,7 @@
       }).join("");
       return '<details class="agree-tab"><summary>' + esc(g.title) + '</summary><ul class="agree-links">' + items + "</ul></details>";
     }).join("");
-    return '<section class="card tool-card" id="agreement-library"><h2>' + toolIcon("book") + 'Collective Agreement &amp; Awards Library</h2>' +
+    return '<section class="card tool-card" id="agreement-library"><h2>' + libraryBookIcon() + 'Collective Agreement &amp; Awards Library</h2>' +
       '<p class="small" style="margin-top:0">Open a tab for the source documents. Links open in a new tab. TrackClock is unofficial — always check the current agreement and local terminal rules.</p>' +
       tabs + "</section>";
   }
@@ -642,18 +1133,32 @@
   }
   function renderAlerts() {
     var alerts = currentAlerts();
+    var unread = A ? A.unreadAlerts(alerts, localStorage).length : 0;
     if (A) A.markSeen(alerts, localStorage);
     var list = alerts.length
       ? alerts.map(function (a) {
           return '<article class="alert-row ' + esc(a.level || "") + '"><h3>' + esc(a.title) + "</h3><p>" + esc(a.body) + "</p></article>";
         }).join("")
-      : '<p class="empty" style="padding:12px 0">No duty, rest, or miles-off heads-ups right now. Log trips and keep your miles current so TrackClock can warn you early.</p>';
-    var st = E.status(state.trips, nowZ(), state.settings);
-    return '<div class="card"><h2>Message / Alert Center</h2>' +
-      '<p class="small" style="margin-top:0">Clear heads-ups when you are approaching DRPR duty or rest limits, or approaching a 48-hour mileage rest at 1,075, 2,150, or 3,225 chargeable miles. These notes stay on this device.</p></div>' +
-      callFigureCard(st) +
-      milesRestArea() +
-      '<div class="card"><h2>Heads-ups</h2>' + list + "</div>" +
+      : '<p class="empty" style="padding:12px 0">No duty, rest, mileage, or statement heads-ups right now. Log trips, keep miles current, and add Statement Calendar dates so TrackClock can warn you early.</p>';
+    return '<div class="card tool-card" id="message-centre"><h2>' + toolIcon("alert") + "Message Centre" +
+      (alerts.length ? ' <span class="pill warn">' + alerts.length + " active</span>" : "") + "</h2>" +
+      '<p class="small" style="margin-top:0">Clear heads-ups when you are approaching DRPR duty or rest limits, approaching a 48-hour mileage rest at 1,075, 2,150, or 3,225 chargeable miles, or when a Statement Calendar date or 60-day grievance deadline is coming up. These notes stay on this device.</p>' +
+      (unread ? '<p class="small"><b>' + unread + " unread</b> before this visit.</p>" : "") +
+      list +
+      '<div class="actions"><button type="button" class="btn secondary" data-view="utility">Open Utility tools</button>' +
+      '<button type="button" class="btn secondary" data-view="statements">Open Statement Calendar</button>' +
+      '<button type="button" class="btn secondary" data-view="now">Open Status</button></div></div>' +
+      disclaimer();
+  }
+  function libraryBookIcon() {
+    return '<svg class="lib-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2C10.1 4.9 7.6 4.3 4.5 4.3v13.2c3.1 0 5.6.6 7.5 1.9 1.9-1.3 4.4-1.9 7.5-1.9V4.3c-3.1 0-5.6.6-7.5 1.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.2v13.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  }
+  function renderLibrary() {
+    return '<div class="card tool-card"><h2>' + libraryBookIcon() + 'Library</h2>' +
+      '<p class="small" style="margin-top:0">Collective agreements and awards in one place. Open a tab for the source documents.</p></div>' +
+      agreementLibraryCard() +
+      '<div class="card"><h2>Rules</h2><p class="small" style="margin-top:0">Plain summary of the active rulebook.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="rules">Open Rules</button></div></div>' +
       disclaimer();
   }
   function shareCard() {
@@ -685,7 +1190,10 @@
       '<p class="small muted" style="margin-bottom:0">Opens your mail app to contact.ironwellworks@gmail.com.</p></div>';
   }
   function renderHelp() {
-    return shareCard() + installGuideCard() + olderVersionNotice() + helpCard() + agreementLibraryCard() + disclaimer();
+    return shareCard() + installGuideCard() + olderVersionNotice() + helpCard() +
+      '<div class="card"><h2>Library</h2><p class="small" style="margin-top:0">Collective agreements and awards live on the Library screen.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="library">Open Library</button></div></div>' +
+      disclaimer();
   }
   function copyTextValue(text, onDone, onFail) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1426,7 +1934,7 @@
   }
 
   function currentAppVersion() {
-    return (U && U.APP_VERSION) || "2.3.0";
+    return (U && U.APP_VERSION) || "2.4.0";
   }
   function updateCheckCard() {
     var version = currentAppVersion();
@@ -1520,7 +2028,7 @@
       olderVersionNotice() +
       updatesFeedbackCard() +
       (U ? U.changelogHtml(esc) : "") +
-      '<p class="small muted">Saved trips, CRA meal logs, crew roster, Over-10 logs, and settings stay on this device across updates.</p>' +
+      '<p class="small muted">Saved trips, CRA meal logs, crew roster, Over-10 logs, statement packets, and settings stay on this device across updates.</p>' +
       disclaimer();
   }
 
@@ -1603,7 +2111,12 @@
       '</div><div class="actions" style="margin-top:8px"><button type="button" class="btn secondary small" data-action="stub-fill">Fill my rates</button></div>' +
       '<p class="small muted" id="stub-msg" style="margin:6px 0 0">Enter gross pay and either hours or miles. Uses the 12.5 mph basis.</p></details></div>' +
       (rsid === "ca" ? '<div class="field"><label for="resetHours">Reset break minimum</label><select id="resetHours" name="resetHours"><option value="32"' + (Number(s.resetHours) !== 36 ? " selected" : "") + '>32 h (DRPR freight)</option><option value="36"' + (Number(s.resetHours) === 36 ? " selected" : "") + '>36 h</option></select></div>' : '') +
-      field("callLeadMinutes", "Call lead (minutes, optional)", '<input type="number" step="5" min="0" max="720" inputmode="numeric" id="callLeadMinutes" name="callLeadMinutes" value="' + v("callLeadMinutes") + '" placeholder="e.g. 120">', "Optional. Shows earliest call = available − lead.") +
+      field("callLeadMinutes", "Default call window (minutes, optional)", '<input type="number" step="5" min="0" max="720" inputmode="numeric" id="callLeadMinutes" name="callLeadMinutes" value="' + v("callLeadMinutes") + '" placeholder="e.g. 120">', "Default Kaplan call window. 90 min AFHT, 120 min Home Terminal.") +
+      '<div class="field full"><label class="check"><input type="checkbox" id="courtesyCallSetting" name="courtesyCall"' + (s.courtesyCall ? " checked" : "") + "> Default 30-min courtesy call</label></div>" +
+      '<div class="field full"><h3>Alert toggles</h3>' +
+      '<label class="check"><input type="checkbox" name="alertDrpr"' + (s.alertDrpr !== false ? " checked" : "") + "> DRPR duty, rest, and hours alerts</label>" +
+      '<label class="check"><input type="checkbox" name="alertMiles"' + (s.alertMiles !== false ? " checked" : "") + "> 48-hour mileage alerts (1,075 / 2,150 / 3,225)</label>" +
+      '<label class="check"><input type="checkbox" name="alertStatements"' + (s.alertStatements !== false ? " checked" : "") + "> Statement Calendar and grievance deadline alerts</label></div>" +
       '</div>' + craSettingsFields(s) +
       '<div class="actions"><button class="btn" type="submit">Save settings</button></div></form>' +
 
@@ -1618,24 +2131,17 @@
       (state.trips.some(function (t) { return t.demo; }) ? '<button class="btn secondary" data-action="demo-clear">Remove example trips</button>' : '') +
       '<button class="btn danger" data-action="wipe">Delete all trips</button></div>' +
       '<p class="small muted">Example trips are fictional and labelled; remove them any time.</p></div>' +
-      feedbackCard() +
-      shareCard() +
-      installGuideCard() +
-      olderVersionNotice() +
-      helpCard() +
-      '<div class="card" id="updates-card"><h2>Updates</h2>' +
-      '<p class="small" style="margin-top:0">Read the TrackClock changelog, including automatic background updates and the ClearTrack crimson and charcoal refresh.</p>' +
-      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="updates">Open Updates</button></div></div>' +
-      '<div class="card" id="support-card"><h2>Support TrackClock</h2>' +
-      '<p class="small" style="margin-top:0">TrackClock is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps Ironwell Works build more free tools for crews.</p>' +
-      '<div class="actions"><a class="btn amber" id="tip-link" href="https://donate.stripe.com/bJefZi4IG90W1w39c08AE00" target="_blank" rel="noopener noreferrer">Leave an optional tip ♥</a></div>' +
-      '<p class="small muted" style="margin-bottom:0">Opens Stripe in a new tab. Tips are pay-what-you-want in CAD. Tipping is never required.</p></div>' +
       '<div class="card" id="disclaimer-privacy"><h2>Disclaimer &amp; Privacy</h2>' +
       '<p class="small" style="margin-top:0">Published by Ironwell Works. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: trip logs stay on your device. Over-10 reports and feedback are sent only if you choose to submit them.</p>' +
       '<p class="small" style="margin-bottom:0"><a href="privacy.html" target="_blank" rel="noopener">Read the full Privacy Policy</a></p></div>' +
-      '<div class="card" id="install-card"></div>' +
-      '<div class="actions" style="margin:0 0 14px"><button type="button" class="btn secondary" data-view="help">Open Help, Share &amp; Install</button><button type="button" class="btn secondary" data-view="alerts">Open Message Center</button></div>' +
       disclaimer();
+  }
+
+  function supportCard() {
+    return '<div class="card" id="support-card"><h2>Support TrackClock</h2>' +
+      '<p class="small" style="margin-top:0">TrackClock is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps Ironwell Works build more free tools for crews.</p>' +
+      '<div class="actions"><a class="btn amber" id="tip-link" href="https://donate.stripe.com/bJefZi4IG90W1w39c08AE00" target="_blank" rel="noopener noreferrer">Leave an optional tip ♥</a></div>' +
+      '<p class="small muted" style="margin-bottom:0">Opens Stripe in a new tab. Tips are pay-what-you-want in CAD. Tipping is never required.</p></div>';
   }
 
   function privacyNote() {
@@ -1925,10 +2431,10 @@
     applyZone();
     E.setRules(rules());
     paintCraNav();
-    var html = view === "welcome" ? renderWelcome() : view === "now" ? renderNow() : view === "log" ? renderLog() : view === "book" ? renderBook() : view === "cra" ? renderCra() : view === "rules" ? renderRules() : view === "updates" ? renderUpdates() : view === "utility" || view === "alerts" ? renderUtility() : view === "help" ? renderHelp() : renderSettings();
+    var html = view === "welcome" ? renderWelcome() : view === "now" ? renderNow() : view === "log" ? renderLog() : view === "book" ? renderBook() : view === "cra" ? renderCra() : view === "rules" ? renderRules() : view === "updates" ? renderUpdates() : view === "statements" ? renderStatements() : view === "alerts" ? renderAlerts() : view === "library" ? renderLibrary() : view === "utility" ? renderUtility() : view === "help" ? renderHelp() : renderSettings();
     app.innerHTML = html + feedbackFooter();
     if (banner) app.insertBefore(banner, app.firstChild);
-    $all(".bottomnav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
+    $all(".bottomnav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view || (view === "statements" && b.dataset.view === "utility")); });
     if (view === "log") { updatePreview(); paintCrewSuggest(); }
     paintInstall();
     paintAlertsBadge();
@@ -2018,9 +2524,135 @@
     if (a === "miles-calc-add") { applyMilesCalc("add"); return; }
     if (a === "miles-calc-subtract") { applyMilesCalc("subtract"); return; }
     if (a === "miles-calc-add-trip") { applyMilesCalc("add", act.dataset.miles); return; }
-    if (a === "call-preset") { saveCallTime(act.dataset.minutes, state.settings.courtesyCall); return; }
+    if (a === "call-preset") {
+      readCallCalcForm();
+      callCalcUi.callMinutes = String(act.dataset.minutes || "120");
+      render();
+      return;
+    }
+    if (a === "call-rest-preset") {
+      readCallCalcForm();
+      callCalcUi.restHours = String(act.dataset.hours || "12");
+      callCalcUi.restMins = "0";
+      render();
+      return;
+    }
+    if (a === "call-terminal") {
+      readCallCalcForm();
+      callCalcUi.terminal = act.dataset.term === "away" ? "away" : "home";
+      if (!state.settings.callLeadMinutes) callCalcUi.callMinutes = String(A ? A.suggestedCallMinutes(callCalcUi.terminal) : (callCalcUi.terminal === "away" ? 90 : 120));
+      render();
+      return;
+    }
+    if (a === "call-use-last") {
+      if (!lastClosedTrip()) { toast("No logged trip to pull yet."); return; }
+      seedCallCalc(true);
+      render();
+      toast("Filled from the last logged trip");
+      return;
+    }
+    if (a === "call-use-now") {
+      readCallCalcForm();
+      var now = nowZ();
+      callCalcUi.tieDate = todayStr(now);
+      callCalcUi.tieTime = timeStr(now);
+      render();
+      return;
+    }
     if (a === "check-for-updates") { runUpdateCheck(false); return; }
     if (a === "force-refresh-app") { runUpdateCheck(true); return; }
+    if (a === "statement-month") {
+      persistStatementDraft();
+      ensureStatementMonth();
+      var shifted = S.shiftMonth(statementUi.year, statementUi.month, Number(act.dataset.delta) || 0);
+      statementUi.year = shifted.year;
+      statementUi.month = shifted.month;
+      render();
+      return;
+    }
+    if (a === "statement-day") {
+      persistStatementDraft();
+      statementUi.selected = act.dataset.date || statementToday();
+      statementUi.draft = null;
+      statementUi.editingId = "";
+      statementUi.packet = "";
+      if (view !== "statements" && view !== "utility") go("statements");
+      else render();
+      return;
+    }
+    if (a === "statement-new") { startStatement(act.dataset.date, act.dataset.type); return; }
+    if (a === "statement-open") { openStatement(act.dataset.id); return; }
+    if (a === "statement-cancel") {
+      statementUi.draft = null;
+      statementUi.editingId = "";
+      statementUi.packet = "";
+      go("statements");
+      return;
+    }
+    if (a === "statement-copy") {
+      persistStatementDraft();
+      var packet = S.evidenceSummary(statementUi.draft || {});
+      statementUi.packet = packet;
+      copyTextValue(packet, function () { toast("Evidence summary copied"); render(); }, function () { toast("Could not copy automatically. The packet is shown below."); render(); });
+      return;
+    }
+    if (a === "statement-print") {
+      persistStatementDraft();
+      statementUi.packet = S.evidenceSummary(statementUi.draft || {});
+      render();
+      window.print();
+      return;
+    }
+    if (a === "statement-delete") {
+      if (!statementUi.editingId) return;
+      if (!confirm("Delete this statement and its local attachments from this device?")) return;
+      var doomed = S.findStatement(state.statements, statementUi.editingId);
+      (doomed && doomed.attachments || []).forEach(function (file) { idbDelete(file.id).catch(function () {}); });
+      state.statements = S.removeStatement(state.statements, statementUi.editingId);
+      statementUi.draft = null;
+      statementUi.editingId = "";
+      statementUi.packet = "";
+      save();
+      toast("Statement deleted");
+      go("statements");
+      return;
+    }
+    if (a === "statement-pull-trip") {
+      persistStatementDraft();
+      var trip = state.trips.filter(function (t) { return t.id === act.dataset.id; })[0];
+      if (!trip || !statementUi.draft) { toast("That trip is no longer in the Time Book."); return; }
+      statementUi.draft = S.applyTripFacts(statementUi.draft, trip, E.dutyHours(trip));
+      toast("Pulled train and shift facts from the logged trip");
+      render();
+      return;
+    }
+    if (a === "statement-open-library") {
+      persistStatementDraft();
+      go("library");
+      return;
+    }
+    if (a === "statement-file-open") {
+      idbGet(act.dataset.id).then(function (row) {
+        if (!row || !row.dataUrl) { toast("That file is no longer on this device."); return; }
+        var w = window.open();
+        if (w) w.document.write('<iframe src="' + row.dataUrl + '" style="border:0;width:100%;height:100%"></iframe>');
+        else toast("Allow pop-ups to open the saved file.");
+      }).catch(function () { toast("Could not open that local file."); });
+      return;
+    }
+    if (a === "statement-file-remove") {
+      persistStatementDraft();
+      if (!statementUi.draft) return;
+      var fileId = act.dataset.id;
+      statementUi.draft.attachments = (statementUi.draft.attachments || []).filter(function (f) { return f.id !== fileId; });
+      idbDelete(fileId).catch(function () {});
+      if (statementUi.editingId) {
+        state.statements = S.upsertStatement(state.statements, statementUi.draft);
+        save();
+      }
+      render();
+      return;
+    }
     if (a === "over10-refresh") { refreshOver10Status(true); return; }
     if (a === "over10-submit") { submitOver10(); return; }
     if (a === "over10-edit") { editOver10Times(); return; }
@@ -2116,7 +2748,8 @@
     } else if (a === "backup") {
       download("TrackClock-backup-" + todayStr() + ".json", E.makeBackup({
         trips: state.trips, settings: state.settings, crewRoster: state.crewRoster,
-        craManualTrips: state.craManualTrips, craOverrides: state.craOverrides, over10Log: state.over10Log
+        craManualTrips: state.craManualTrips, craOverrides: state.craOverrides, over10Log: state.over10Log,
+        statements: state.statements
       }), "application/json");
       toast("Backup downloaded");
     } else if (a === "cra-csv") {
@@ -2186,18 +2819,63 @@
       paintMilesCalcLive();
     }
     if (ev.target.id === "milesCalcAmount") milesCalcAmount = ev.target.value;
+    if (ev.target.closest && ev.target.closest("#statement-form")) persistStatementDraft();
+    if (ev.target.closest && ev.target.closest("#call-figure-form")) paintCallFigureLive();
   });
   document.addEventListener("change", function (ev) {
     if (ev.target.id === "updates-feedback-topic") {
       clearUpdatesFeedbackError();
       syncUpdatesFeedbackMailto();
     }
-    if (ev.target.id === "courtesyCall") {
-      saveCallTime(selectedCallMinutes(E.status(state.trips, nowZ(), state.settings)), ev.target.checked);
+    if (ev.target.id === "courtesyCall" && ev.target.closest && ev.target.closest("#call-figure-form")) {
+      paintCallFigureLive();
+      return;
+    }
+    if (ev.target.closest && ev.target.closest("#call-figure-form")) {
+      paintCallFigureLive();
+      return;
     }
     if (ev.target.id === "shortOnly") { filters.shortOnly = ev.target.checked; render(); }
     if (ev.target.id === "groupMode") { state.settings.groupMode = ev.target.value; save(); render(); }
     if (ev.target.id === "craYear") { craUi.year = ev.target.value; render(); }
+    if (ev.target.closest && ev.target.closest("#statement-form") && ev.target.id !== "stmtFile") {
+      persistStatementDraft();
+      if ((ev.target.id === "stmtEventDate" || ev.target.id === "stmtDecisionDate") && statementUi.draft && S) {
+        statementUi.draft.grievanceDate = S.grievanceDeadline(statementUi.draft.decisionDate || statementUi.draft.eventDate);
+        render();
+      }
+      return;
+    }
+    if (ev.target.id === "stmtFile") {
+      persistStatementDraft();
+      var picked = ev.target.files && ev.target.files[0];
+      if (!picked || !statementUi.draft || !S) return;
+      var guard = S.guardAttachment(picked, statementUi.draft.attachments || []);
+      if (!guard.ok) { toast(guard.reason); ev.target.value = ""; return; }
+      fileToDataUrl(picked).then(function (dataUrl) {
+        var rec = {
+          id: S.uid(),
+          statementId: statementUi.draft.id,
+          name: picked.name || "Attachment",
+          type: picked.type || "",
+          size: picked.size || 0,
+          dataUrl: dataUrl,
+          savedAt: new Date().toISOString()
+        };
+        return idbPut(rec).then(function () {
+          statementUi.draft.attachments = (statementUi.draft.attachments || []).concat([{
+            id: rec.id, name: rec.name, type: rec.type, size: rec.size, savedAt: rec.savedAt
+          }]);
+          if (statementUi.editingId) {
+            state.statements = S.upsertStatement(state.statements, statementUi.draft);
+            save();
+          }
+          toast("File saved locally on this device");
+          render();
+        });
+      }).catch(function () { toast("Could not save that file on this device."); });
+      return;
+    }
     if (ev.target.id === "restore") {
       var file = ev.target.files && ev.target.files[0];
       if (!file) return;
@@ -2233,6 +2911,14 @@
               state.over10Log = O.normalizeLog(data.over10Log || []);
             }
           }
+          if (S) {
+            var incoming = S.normalizeList(data.statements || []);
+            if (merge) {
+              incoming.forEach(function (row) { state.statements = S.upsertStatement(state.statements, row); });
+            } else {
+              state.statements = incoming;
+            }
+          }
           save(); toast("Restored " + data.trips.length + " trips"); go("book");
         } catch (e) { alert("Could not restore: " + e.message); }
       };
@@ -2249,12 +2935,12 @@
       return;
     }
     if (ev.target.id === "call-figure-form") {
-      var callField = ev.target.querySelector("#callLeadMinutesLive");
-      var courtesyField = ev.target.querySelector("#courtesyCall");
-      saveCallTime(callField ? callField.value : "", courtesyField ? courtesyField.checked : false);
+      readCallCalcForm();
+      saveCallTime(callCalcUi.callMinutes, callCalcUi.courtesy);
       return;
     }
     if (ev.target.id === "over10-form") { submitOver10(); return; }
+    if (ev.target.id === "statement-form") { saveStatementDraft(); return; }
     if (ev.target.id === "trip-form") saveForm(ev.target);
     if (ev.target.id === "settings-form") {
       var f = new FormData(ev.target);
@@ -2269,6 +2955,10 @@
       s.craMealRate = (f.get("craMealRate") || "").trim();
       s.craDeductionPct = (f.get("craDeductionPct") || "").trim();
       s.craReimbursement = (f.get("craReimbursement") || "").trim();
+      s.courtesyCall = f.get("courtesyCall") === "on";
+      s.alertDrpr = f.get("alertDrpr") === "on";
+      s.alertMiles = f.get("alertMiles") === "on";
+      s.alertStatements = f.get("alertStatements") === "on";
       state.settings = E.migrateSettings(s);
       save(); toast("Settings saved"); render();
     }
@@ -3069,11 +3759,17 @@
   if (location.hash === "#book") view = "book";
   if (location.hash === "#cra" || location.hash === "#meals") view = "cra";
   if (location.hash === "#updates" || location.hash === "#whats-new") view = "updates";
-  if (location.hash === "#alerts" || location.hash === "#messages" || location.hash === "#utility") view = "utility";
+  if (location.hash === "#utility") view = "utility";
+  if (location.hash === "#alerts" || location.hash === "#messages" || location.hash === "#message-centre" || location.hash === "#message-center") view = "alerts";
+  if (location.hash === "#statements" || location.hash === "#statement-calendar") view = "statements";
+  if (location.hash === "#library" || location.hash === "#agreements" || location.hash === "#awards") view = "library";
   if (location.hash === "#help" || location.hash === "#share" || location.hash === "#install") view = "help";
   render();
   refreshOver10Status(false);
-  setInterval(function () { tickClock(); paintAlertsBadge(); if (view === "now" || view === "alerts" || view === "utility") render(); }, 60000);
+  setInterval(function () { tickClock(); paintAlertsBadge(); if (view === "now" || view === "alerts" || (view === "utility" && !document.getElementById("statement-form") && !document.getElementById("call-figure-form"))) render(); }, 60000);
+  setInterval(function () {
+    if (view === "utility" && document.getElementById("call-figure-card")) paintCallFigureLive();
+  }, 1000);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) return;
     if (view === "now") render();

@@ -26,7 +26,7 @@ function memStore(seed) {
   };
 }
 
-eq(A.APP_VERSION, "2.3.0");
+eq(A.APP_VERSION, "2.4.0");
 eq(A.SHARE_URL, "https://jeffrey-cloud-code.github.io/TrackClock/");
 eq(A.HELP_EMAIL, "contact.ironwellworks@gmail.com");
 eq(A.HELP_SUBJECT, "[TrackClock] Technical Difficulty / Help");
@@ -122,7 +122,7 @@ eq(A.unreadAlerts(all.concat([{ id: "cap7-warn" }]), store).length, 1);
 var mail = A.helpMailto("The Status clock froze.");
 check(mail.indexOf("mailto:contact.ironwellworks@gmail.com?") === 0, mail);
 check(decodeURIComponent(mail).indexOf("[TrackClock] Technical Difficulty / Help") >= 0);
-check(decodeURIComponent(mail).indexOf("TrackClock 2.3.0") >= 0);
+check(decodeURIComponent(mail).indexOf("TrackClock 2.4.0") >= 0);
 check(decodeURIComponent(mail).indexOf("Status clock froze") >= 0);
 check(mail.indexOf("railrestcrew.v1") < 0);
 
@@ -157,5 +157,81 @@ eq(A.earliestCallMs(avail, 90, true), avail - 120 * 60000);
 var share = A.sharePayload();
 eq(share.url, A.SHARE_URL);
 check(share.title.indexOf("TrackClock") >= 0);
+
+eq(A.CALL_CALC_PRESETS.map(function (p) { return p.label; }).join("|"), "90m AFHT|2h Home|2.5h|3.5h|4h");
+eq(A.REST_PRESETS.join(","), "8,10,12,14,24,48");
+eq(A.restHoursUsed(8, 12), 12, "booked rest cannot shorten mandatory rest");
+eq(A.restHoursUsed(24, 12), 24, "booked rest can delay availability");
+eq(A.formatCountdown(90 * 60000), "1h 30m");
+eq(A.formatCountdown(-5 * 60000), "5m 00s ago");
+
+var tie = Date.parse("2026-12-27T06:00:00Z");
+var fig = A.computeCallFigure({
+  tieUpMs: tie,
+  bookedRestHours: 10,
+  mandatoryRestHours: 12,
+  callMinutes: 120,
+  courtesy: true,
+  nowMs: Date.parse("2026-12-27T16:00:00Z")
+});
+eq(fig.ok, true);
+eq(fig.restHours, 12);
+eq(fig.restUpMs, Date.parse("2026-12-27T18:00:00Z"));
+eq(fig.earliestLegalCallMs, Date.parse("2026-12-27T16:00:00Z"));
+eq(fig.courtesyCallMs, Date.parse("2026-12-27T15:30:00Z"));
+eq(fig.legal, null);
+eq(A.computeCallFigure({
+  tieUpMs: tie,
+  bookedRestHours: 12,
+  mandatoryRestHours: 12,
+  callMinutes: 120,
+  manualMs: null
+}).legal, null);
+check(A.computeCallFigure({
+  tieUpMs: tie,
+  bookedRestHours: 12,
+  mandatoryRestHours: 12,
+  callMinutes: 120,
+  manualMs: null
+}).legalText.indexOf("Enter a call-in") >= 0);
+
+var legalCall = A.computeCallFigure({
+  tieUpMs: tie,
+  bookedRestHours: 12,
+  mandatoryRestHours: 12,
+  callMinutes: 120,
+  courtesy: false,
+  manualMs: Date.parse("2026-12-27T16:00:00Z"),
+  manualKind: "call",
+  nowMs: Date.parse("2026-12-27T15:00:00Z")
+});
+eq(legalCall.legal, true);
+eq(legalCall.onDutyMs, Date.parse("2026-12-27T18:00:00Z"));
+check(legalCall.legalText.indexOf("Legal call") >= 0);
+
+var shortCall = A.computeCallFigure({
+  tieUpMs: tie,
+  bookedRestHours: 12,
+  mandatoryRestHours: 12,
+  callMinutes: 120,
+  manualMs: Date.parse("2026-12-27T15:00:00Z"),
+  manualKind: "call"
+});
+eq(shortCall.legal, false);
+eq(shortCall.shortCall, true);
+check(shortCall.legalText.indexOf("Short call") >= 0);
+
+var restBreak = A.computeCallFigure({
+  tieUpMs: tie,
+  bookedRestHours: 12,
+  mandatoryRestHours: 12,
+  callMinutes: 120,
+  manualMs: Date.parse("2026-12-27T17:00:00Z"),
+  manualKind: "onduty"
+});
+eq(restBreak.legal, false);
+eq(restBreak.restViolation, true);
+check(restBreak.legalText.indexOf("Violates rest") >= 0);
+eq(A.computeCallFigure({}).ok, false);
 
 console.log("alerts.test.js: " + passed + " checks passed");

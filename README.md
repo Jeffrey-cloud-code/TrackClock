@@ -13,8 +13,12 @@ Rulebooks are reference presets — always verify against your local collective 
 - Home-screen icon: a brass railroad pocket watch resting on a warm timber-and-rail track.
 
 ## Screens
-- **Welcome** – landing tab with a plain-English overview, quick launch into Status and Utility, plus Share and Add to Home Screen.
-- **Utility** – Post-Book-Off Call Figure, 48-Hour Miles Calculator, Crew Alert Center, Collective Agreement & Awards Library, Check for Updates, Help, Rules, and CRA Meals.
+- **Welcome** – landing tab with a plain-English overview, quick-launch cards for Status, Log trip, Time Book, Utility, Statement Calendar, and Updates, plus Share and Add to Home Screen.
+- **Utility** – Call Figure Time Calculator, 48-Hour Miles Calculator, Statement Calendar & Evidence Tracker, CRA Meal/Tax helper, Share & Add to Home Screen, Check for Updates, Support TrackClock tip, and Help / Report Issue.
+- **Message Centre** – dedicated screen opened from the top-right **Message Centre** button, with an unread/active badge for DRPR duty/rest heads-ups, 48-hour mileage rest at 1,075 / 2,150 / 3,225 chargeable miles, and upcoming Statement Calendar / grievance deadline alerts.
+- **Library** – dedicated screen opened from the top-right **Library** button, with collapsible Collective Agreement & Awards tabs and clickable source links.
+- **Time & Call Figure Calculator** – always available in Utility, even with no trip logged. Enter tie-up date and time (or Use Last Logged Trip / Now), rest booked pills, Kaplan call windows, optional 30-min courtesy call, and a manual call-in or on-duty time. Rest Up, Earliest Legal Call Time, Courtesy Call Time, legal/short-call status, and countdowns update as you type.
+- **Statement Calendar** – month calendar and Upcoming & Active Statements list for Formal Investigations, notices, witness follow-ups, and 60-day grievance deadlines. Each statement has an evidence packet, Pull from Logged Trip, a local photo/file checklist, and Copy Evidence Summary.
 - **Status** – live on-duty / resting / available state, Rest up at, Available (and Earliest call if a call lead is set),
   rolling 7-day (60 h), 28-day (192 h), 14-day reference (112 h) and year-to-date (2,500 h reference) bars, reset-break tracker, warnings.
 - **Log trip** – fast phone entry: date, train/symbol, subdivision, origin → destination, tie-up terminal (home / away / remote home),
@@ -32,12 +36,11 @@ Rulebooks are reference presets — always verify against your local collective 
   turned on or hidden in Settings.
 - **Rules** – plain summary of the active rulebook (Canada DRPR by default), plus a link to **Updates**.
 - **Updates** – changelog for TrackClock, plus **Check for Updates**, **Force Refresh App**, and **We'd love to hear your ideas**. Open it from the header, Rules, or Settings. TrackClock has no ads or promo banners.
-- **Message / Alert Center** – header **Alerts** button with an unread badge. Heads-ups when you are approaching DRPR duty or rest limits, or a 48-hour mileage rest at 1,075 / 2,150 / 3,225 chargeable miles.
+- **Message Centre** – header **Message Centre** button with an unread/active badge. Heads-ups when you are approaching DRPR duty or rest limits, or a 48-hour mileage rest at 1,075 / 2,150 / 3,225 chargeable miles.
 - **48-Hour Miles Calculator** – enter current period miles, add or subtract trips or custom amounts, and see miles left to the next 48-hour rest with a progress bar. Cites Article 18.20. After book-off, Status shows Call Figure, Rest Up Time, and the rest booked, citing Articles 57.01 / 80.01 and the 2025 Kaplan Award.
-- **Collective Agreement & Awards Library** – collapsible tabs with external links to the consolidated agreements, Kaplan Award, mileage-rest awards, and DRPR AFHT pilot.
+- **Library** – Collective Agreement & Awards Library with collapsible tabs and external links to the consolidated agreements, Kaplan Award, mileage-rest awards, and DRPR AFHT pilot.
 - **Help, Share & Install** – Copy Link / Share for `https://jeffrey-cloud-code.github.io/TrackClock/`, Add to Home Screen steps, an older-version reinstall notice, and **Help / Report a Technical Difficulty**.
-- **Settings** – optional home terminal, pay estimate (hourly, per mile, or per trip; rates blank by default), reset minimum 32/36 h,
-  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack desk key, ClearTrack inbox key, Updates, Share, Install, Help, and **We'd love to hear your feedback**.
+- **Settings** – railroad and ruleset, time zone, home terminal, pay estimate, default call window and courtesy call, alert toggles, display preferences, CRA meal rates, ClearTrack keys, JSON backup/restore, CSV export, example trips, and delete all.
 - **Feedback** – a footer link on every screen, plus a Settings card. Opens a short form for a feature idea, rulebook request, bug report, or general note.
   Contact is optional. The note includes the active rulebook name and app version only — never trip logs. With no extra setup, **Send on GitHub**
   opens a pre-filled issue on this repository, and **Copy feedback** is there for anyone without a GitHub account.
@@ -67,11 +70,12 @@ Rulebooks are reference presets — always verify against your local collective 
 `node tests/over10.test.js`
 `node tests/updates.test.js`
 `node tests/alerts.test.js`
+`node tests/statements.test.js`
 
 ## Files
 index.html, styles.css, rules.js (DRPR engine from Canadian Crew Log), engine.js (Time Book logic), app.js (screens),
 sw.js + manifest.webmanifest (offline/install on https; HTML, CSS, JS, and the manifest are network-first), install.js (Add to Home Screen helper), feedback.js (feedback notes),
-over10.js (Over-10 tickets and ClearTrack handoff), updates.js (changelog), alerts.js (Message Center and miles-off heads-ups), icons/, tests/, screenshots/.
+over10.js (Over-10 tickets and ClearTrack handoff), updates.js (changelog), alerts.js (Message Centre and miles-off heads-ups), statements.js (Statement Calendar and evidence packets), icons/, tests/, screenshots/.
 
 Not affiliated with any railway, regulator or union. Not an official timeslip, crew system or clearance to work.
 
@@ -150,6 +154,19 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 - Footer: Created by Ironwell Works · © 2026 Ironwell Works. All rights reserved.
 - **Check for Updates** fetches a cache-busted `version.json`, updates the service worker, and reloads when a newer copy is ready. If you are already current, it says so and offers Force Refresh App.
 - Service worker cache is `trackclock-v2.3.0`. HTML, CSS, JS, JSON, and the manifest stay network-first. The Stripe tip link, pocket-watch icon, and ad-free look stay the same.
+
+## v2.4.0 — Statement Calendar & Evidence Tracker
+- **Statement Calendar** in Utility: tap a day to log a Formal Investigation / Statement, Notice Received, Witness / Follow-up, or Grievance Deadline.
+- The **60-day grievance filing deadline** is calculated from the decision or event date. Color-coded day badges and an **Upcoming & Active Statements** list keep every date in view.
+- Each statement has an **Evidence & Easily Obtained Info Packet**: incident and notice details, train and shift facts, people and records, and a quick evidence checklist.
+- **Pull from Logged Trip** fills train, subdivision, on-duty, tie-up, hours, rest booked, and Home / AFHT terminal from a saved Time Book trip.
+- Photos and files stay on this device, with a size guard. **Copy Evidence Summary** builds a plain-text packet for a union rep or ClearTrack.
+- Welcome **quick-launch cards** open Status, Utility, and the Statement Calendar.
+- **Time & Call Figure Calculator** stays interactive with no trip logged, and checks whether a typed call or on-duty time is legal.
+- **Message Centre** is a dedicated screen from the top-right button, so Utility stays focused on crew tools and calculators.
+- **Library** is a dedicated screen for the Collective Agreement & Awards Library.
+- Message Centre also lists upcoming Statement Calendar dates and 60-day grievance deadline alerts.
+- Service worker cache is `trackclock-v2.4.0`. Existing v2.3.0 tools, the Stripe tip link, Help / Report Issue, and the Ironwell Works footer stay the same.
 
 ## License & Copyright
 
