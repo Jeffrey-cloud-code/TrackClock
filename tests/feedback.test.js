@@ -19,15 +19,15 @@ function eq(actual, expected, msg) {
   passed++;
 }
 
-eq(F.APP_VERSION, "2.0.0");
+eq(F.APP_VERSION, "2.1.0");
 eq(F.CATEGORIES.length, 4);
 eq(F.CATEGORIES[0].label, "Feature Idea");
 eq(F.CATEGORIES[1].label, "Rulebook Request");
 eq(F.CATEGORIES[2].label, "Bug Report");
 eq(F.CATEGORIES[3].label, "General Feedback");
 eq(F.hasEndpoint(), false, "no form endpoint is hardcoded");
-eq(F.contactEmail(), "", "no personal email is hardcoded");
-eq(F.mailtoHref("Hi", "Body"), "", "mailto stays off until a public address exists");
+eq(F.contactEmail(), "contact.ironwellworks@gmail.com");
+check(F.mailtoHref("Hi", "Body").indexOf("mailto:contact.ironwellworks@gmail.com?") === 0);
 eq(F.FEEDBACK_ENDPOINT, "");
 
 var empty = F.validate({ category: "feature", message: "   " });
@@ -51,7 +51,7 @@ var unknown = F.validate({ category: "nope", message: "Hello there" });
 eq(unknown.category, "feature", "unknown category falls back to Feature Idea");
 
 var ctx = F.contextFrom({ rulebook: "United States — FRA Hours of Service (49 CFR Part 228)" });
-eq(ctx.appVersion, "2.0.0");
+eq(ctx.appVersion, "2.1.0");
 eq(ctx.appDate, "2026-12-27");
 eq(ctx.rulebook, "United States — FRA Hours of Service (49 CFR Part 228)");
 eq(F.contextFrom({}).rulebook, "Canada DRPR");
@@ -65,7 +65,7 @@ check(body.indexOf("**Category:** Rulebook Request") >= 0);
 check(body.indexOf("Please add the prairie short-turn rest rule.") >= 0);
 check(body.indexOf("**Contact (optional):** Alex") >= 0);
 check(body.indexOf("Rulebook: United States — FRA Hours of Service (49 CFR Part 228)") >= 0);
-check(body.indexOf("App: TrackClock 2.0.0 (2026-12-27)") >= 0);
+check(body.indexOf("App: TrackClock 2.1.0 (2026-12-27)") >= 0);
 check(body.indexOf("Trip logs and personal Time Book data are not included.") >= 0);
 eq(F.containsPrivateTripData(body), false);
 
@@ -78,7 +78,8 @@ check(url.indexOf(F.REPO_ISSUES_NEW + "?title=") === 0, url);
 check(url.indexOf(encodeURIComponent("[Rulebook Request]")) >= 0);
 check(decodeURIComponent(url).indexOf("prairie short-turn") >= 0);
 check(decodeURIComponent(url).indexOf("railrestcrew.v1") < 0);
-check(url.indexOf("github.com/Jeffrey-cloud-code/Railrestcrew/issues/new") >= 0);
+check(url.indexOf("github.com/Jeffrey-cloud-code/TrackClock/issues/new") >= 0);
+check(url.indexOf("Railrestcrew") < 0);
 
 var copy = F.copyText(parsed, ctx);
 check(copy.indexOf(title) === 0);
@@ -89,7 +90,7 @@ eq(data.category, "Rulebook Request");
 eq(data.message, parsed.message);
 eq(data.contact, "Alex");
 eq(data.rulebook, ctx.rulebook);
-eq(data.appVersion, "2.0.0");
+eq(data.appVersion, "2.1.0");
 check(data._subject.indexOf("TrackClock:") === 0);
 eq(data.access_key, undefined, "Web3Forms key stays unset by default");
 eq(Object.keys(data).sort().join(","), "_subject,appDate,appVersion,category,contact,message,rulebook");

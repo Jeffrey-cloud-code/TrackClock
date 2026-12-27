@@ -15,6 +15,8 @@
   var THRESHOLD_HOURS = 10;
   var TICKET_RE = /^TC-\d{8}-[A-Z0-9]{4}$/;
   var ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var DESK_KEY_HEADER = "X-ClearTrack-Desk-Key";
+  var DESK_KEY_STORAGE = "trackclock.deskKey";
 
   function trim(s) { return String(s == null ? "" : s).trim(); }
 
@@ -162,9 +164,32 @@
     };
   }
 
-  function payloadFromDraft(draft, ticketId, suppliedAt) {
+  function parseDeskKeyFromSearch(search) {
+    var raw = String(search == null ? "" : search);
+    if (raw.charAt(0) === "?") raw = raw.slice(1);
+    if (!raw) return "";
+    var params;
+    try { params = new URLSearchParams(raw); } catch (e) { return ""; }
+    return trim(params.get("deskKey") || params.get("key") || "");
+  }
+
+  function deskKeyHeaders(deskKey, extra) {
+    var headers = Object.assign({ Accept: "application/json" }, extra || {});
+    var key = trim(deskKey);
+    if (key) headers[DESK_KEY_HEADER] = key;
+    return headers;
+  }
+
+  function shareInstallUrl(baseUrl, deskKey) {
+    var key = trim(deskKey);
+    var base = trim(baseUrl) || "./";
+    if (!key) return base;
+    return base + (base.indexOf("?") >= 0 ? "&" : "?") + "key=" + encodeURIComponent(key);
+  }
+
+  function payloadFromDraft(draft, ticketId, suppliedAt, deskKey) {
     draft = draft || {};
-    return {
+    var payload = {
       ticketId: ticketId,
       suppliedAt: suppliedAt,
       source: "TrackClock",
@@ -197,6 +222,9 @@
         draft.comments ? "Comments: " + draft.comments : ""
       ].filter(Boolean).join(". ")
     };
+    var key = trim(deskKey);
+    if (key) payload.deskKey = key;
+    return payload;
   }
 
   function inboxUrl(inboxKey) {
@@ -314,6 +342,11 @@
     INBOX_URL: INBOX_URL,
     OPEN_URL: OPEN_URL,
     THRESHOLD_HOURS: THRESHOLD_HOURS,
+    DESK_KEY_HEADER: DESK_KEY_HEADER,
+    DESK_KEY_STORAGE: DESK_KEY_STORAGE,
+    parseDeskKeyFromSearch: parseDeskKeyFromSearch,
+    deskKeyHeaders: deskKeyHeaders,
+    shareInstallUrl: shareInstallUrl,
     makeTicketId: makeTicketId,
     isTicketId: isTicketId,
     isOver10: isOver10,

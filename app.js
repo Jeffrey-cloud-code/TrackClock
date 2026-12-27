@@ -14,8 +14,9 @@
     auMaxDuty: "", auRestHome: "", auRestAway: "", nzMaxDuty: "", nzRestHome: "", nzRestAway: "",
     distanceUnit: "auto",
     craMealsVisible: "auto", craMealRate: 23, craDeductionPct: 50, craReimbursement: "",
-    clearTrackInboxKey: ""
+    clearTrackInboxKey: "", clearTrackDeskKey: ""
   };
+  var DESK_KEY_STORE = (O && O.DESK_KEY_STORAGE) || "trackclock.deskKey";
   var RAILROAD_OPTIONS = ["CPKC", "CN", "VIA Rail", "BNSF", "Union Pacific (UP)", "CSX", "Norfolk Southern (NS)", "Amtrak", "Network Rail", "Aurizon", "Pacific National", "KiwiRail"];
   var RULESET_OPTIONS = [
     ["ca", "Canada — Transport Canada Duty & Rest Period Rules"],
@@ -58,7 +59,51 @@
           if (extra && O) state.over10Log = O.normalizeLog(JSON.parse(extra));
         } catch (e2) {}
       }
+      restoreDeskKey();
     } catch (e) { console.warn("Could not read saved Time Book", e); }
+  }
+  function currentDeskKey() {
+    return String(state.settings.clearTrackDeskKey || "").trim();
+  }
+  function persistDeskKey(key) {
+    key = String(key || "").trim();
+    state.settings.clearTrackDeskKey = key;
+    try {
+      if (key) localStorage.setItem(DESK_KEY_STORE, key);
+      else localStorage.removeItem(DESK_KEY_STORE);
+    } catch (e) {}
+  }
+  function restoreDeskKey() {
+    var stored = "";
+    try { stored = localStorage.getItem(DESK_KEY_STORE) || ""; } catch (e) {}
+    var key = String(state.settings.clearTrackDeskKey || stored || "").trim();
+    if (key) persistDeskKey(key);
+  }
+  function applyDeskKeyFromUrl() {
+    if (!O) return;
+    var fromUrl = O.parseDeskKeyFromSearch(location.search);
+    if (fromUrl) {
+      persistDeskKey(fromUrl);
+      save();
+    } else restoreDeskKey();
+    if (!fromUrl) return;
+    try {
+      var url = new URL(location.href);
+      url.searchParams.delete("key");
+      url.searchParams.delete("deskKey");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+    } catch (e2) {}
+  }
+  function deskShareLink() {
+    var key = currentDeskKey();
+    if (!key || !O) return "";
+    var base = "./";
+    try {
+      if (/^https?:$/.test(location.protocol)) {
+        base = location.origin + location.pathname.replace(/index\.html$/i, "");
+      }
+    } catch (e) {}
+    return O.shareInstallUrl(base, key);
   }
   function save() {
     try {
@@ -68,6 +113,7 @@
         over10Log: state.over10Log
       })));
       localStorage.setItem(OVER10_KEY, JSON.stringify(state.over10Log || []));
+      persistDeskKey(state.settings.clearTrackDeskKey);
       return true;
     } catch (e) { toast("Could not save — storage may be full or blocked."); return false; }
   }
@@ -961,6 +1007,8 @@
       '</div><div class="actions"><button class="btn" type="submit">Save country &amp; time zone</button></div></form></div>';
     return countryBlock + '<form id="settings-form" class="card" autocomplete="off"><h2>Settings</h2><div class="grid">' +
       field("homeTerminal", "Home terminal (optional)", '<input type="text" id="homeTerminal" name="homeTerminal" value="' + v("homeTerminal") + '">', "Used as the default origin.", true) +
+      field("clearTrackDeskKey", "ClearTrack desk key (optional)", '<input type="text" id="clearTrackDeskKey" name="clearTrackDeskKey" value="' + v("clearTrackDeskKey") + '" autocomplete="off" spellcheck="false">', "Paste the union desk key, or open a shared TrackClock link that includes ?key=. The key stays on this device and is sent with Over-10 reports.", true) +
+      (deskShareLink() ? '<div class="field full"><label for="deskShareLink">Division install link</label><input type="text" id="deskShareLink" readonly value="' + esc(deskShareLink()) + '"><span class="hint">Share this one-click link so other crew members pick up the same ClearTrack desk key.</span></div>' : "") +
       field("clearTrackInboxKey", "ClearTrack inbox key (optional)", '<input type="text" id="clearTrackInboxKey" name="clearTrackInboxKey" value="' + v("clearTrackInboxKey") + '" autocomplete="off" spellcheck="false">', "Paste the union desk inbox key from ClearTrack Settings if you have one. Over-10 reports still try the live ClearTrack Over-10 API first.", true) +
       '<div class="field full"><label for="payMode">Pay estimate method</label><select id="payMode" name="payMode">' +
         '<option value="hourly"' + (s.payMode === "hourly" ? " selected" : "") + '>Yard / Hourly</option>' +
@@ -1586,7 +1634,8 @@
     if (ev.target.id === "settings-form") {
       var f = new FormData(ev.target);
       var s = state.settings;
-      ["homeTerminal", "payMode", "hourlyRate", "mileRate", "tripRate", "basicDayRate", "shiftDiffAfternoon", "shiftDiffNight", "callLeadMinutes", "clearTrackInboxKey"].forEach(function (k) { s[k] = (f.get(k) || "").trim(); });
+      ["homeTerminal", "payMode", "hourlyRate", "mileRate", "tripRate", "basicDayRate", "shiftDiffAfternoon", "shiftDiffNight", "callLeadMinutes", "clearTrackInboxKey", "clearTrackDeskKey"].forEach(function (k) { s[k] = (f.get(k) || "").trim(); });
+      persistDeskKey(s.clearTrackDeskKey);
       s.otAfter8 = f.get("otAfter8") === "on";
       s.shiftDiff = f.get("shiftDiff") === "on";
       s.resetHours = Number(f.get("resetHours")) === 36 ? 36 : 32;
@@ -1849,7 +1898,7 @@
       else if (window.matchMedia("(display-mode: minimal-ui)").matches) display = "minimal-ui";
     } catch (e) {}
     var dismissed = false;
-    try { dismissed = localStorage.getItem(I.DISMISS_KEY) === "1"; } catch (e2) {}
+    try { dismissed = localStorage.getItem(I.DISMISS_KEY) === "1" || localStorage.getItem(I.LEGACY_DISMISS_KEY) === "1"; } catch (e2) {}
     return {
       ua: navigator.userAgent || "",
       touchPoints: navigator.maxTouchPoints || 0,
@@ -2256,16 +2305,18 @@
         return { ok: res.ok, status: res.status, body: body };
       });
     }
+    var deskKey = currentDeskKey();
+    var headers = O.deskKeyHeaders(deskKey, { "Content-Type": "application/json" });
     return fetch(O.OVER10_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: headers,
       body: JSON.stringify(payload)
     }).then(parse).then(function (res) {
       if (res.ok) return { ok: true, via: "over10", body: res.body };
       var key = (state.settings.clearTrackInboxKey || "").trim();
       return fetch(O.inboxUrl(key), {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: headers,
         body: JSON.stringify(payload)
       }).then(parse).then(function (inbox) {
         if (inbox.ok) return { ok: true, via: "inbox", body: inbox.body };
@@ -2275,7 +2326,7 @@
       var key = (state.settings.clearTrackInboxKey || "").trim();
       return fetch(O.inboxUrl(key), {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: headers,
         body: JSON.stringify(payload)
       }).then(parse).then(function (inbox) {
         if (inbox.ok) return { ok: true, via: "inbox", body: inbox.body };
@@ -2295,7 +2346,7 @@
     }
     var ticketId = O.makeTicketId(draft.date || new Date());
     var suppliedAt = new Date().toISOString();
-    var payload = O.payloadFromDraft(draft, ticketId, suppliedAt);
+    var payload = O.payloadFromDraft(draft, ticketId, suppliedAt, currentDeskKey());
     var entry = O.normalizeEntry({
       tripId: over10Ui.tripId,
       ticketId: ticketId,
@@ -2346,7 +2397,7 @@
       if (manual) toast("No Over-10 tickets to refresh");
       return;
     }
-    fetch(O.statusUrl(ids), { headers: { Accept: "application/json" } })
+    fetch(O.statusUrl(ids), { headers: O.deskKeyHeaders(currentDeskKey()) })
       .then(function (res) {
         if (!res.ok) throw new Error("status " + res.status);
         return res.json();
@@ -2386,6 +2437,7 @@
 
   // ---------- start ----------
   load();
+  applyDeskKeyFromUrl();
   applyZone();
   if (location.hash === "#book") view = "book";
   if (location.hash === "#cra" || location.hash === "#meals") view = "cra";

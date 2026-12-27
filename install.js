@@ -9,7 +9,8 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var DISMISS_KEY = "railrestcrew.installDismissed";
+  var DISMISS_KEY = "trackclock.installDismissed";
+  var LEGACY_DISMISS_KEY = "railrestcrew.installDismissed";
 
   /**
    * "ios" (Safari), "ios-other" (Chrome/Firefox on iPhone — still needs Safari),
@@ -114,6 +115,7 @@
 
   return {
     DISMISS_KEY: DISMISS_KEY,
+    LEGACY_DISMISS_KEY: LEGACY_DISMISS_KEY,
     detectPlatform: detectPlatform,
     isInstalled: isInstalled,
     installState: installState,

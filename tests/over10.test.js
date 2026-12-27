@@ -77,6 +77,16 @@ check(payload.facts.indexOf("Over-10") >= 0);
 eq(O.statusUrl(["TC-20261220-ZZ99", "TC-20261221-AA11"]), "https://cleartrack.apps.grok.bot/api/over10?ticketIds=TC-20261220-ZZ99%2CTC-20261221-AA11");
 eq(O.OVER10_URL, "https://cleartrack.apps.grok.bot/api/over10");
 check(O.inboxUrl("abc").indexOf("key=abc") >= 0);
+eq(O.parseDeskKeyFromSearch("?key=desk-42"), "desk-42");
+eq(O.parseDeskKeyFromSearch("deskKey=union%2Fwest"), "union/west");
+eq(O.parseDeskKeyFromSearch("?deskKey=alpha&key=beta"), "alpha");
+eq(O.parseDeskKeyFromSearch(""), "");
+eq(O.deskKeyHeaders("desk-42")["X-ClearTrack-Desk-Key"], "desk-42");
+eq(O.deskKeyHeaders("")["X-ClearTrack-Desk-Key"], undefined);
+eq(O.shareInstallUrl("https://jeffrey-cloud-code.github.io/TrackClock/", "desk-42"), "https://jeffrey-cloud-code.github.io/TrackClock/?key=desk-42");
+var keyed = O.payloadFromDraft(draft, "TC-20261220-ZZ99", "2026-12-20T19:00:00.000Z", "desk-42");
+eq(keyed.deskKey, "desk-42");
+eq(payload.deskKey, undefined);
 
 var submitted = O.upsert([], {
   tripId: "trip-1",

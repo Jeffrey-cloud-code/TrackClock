@@ -248,8 +248,9 @@ var androidUa = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KH
 var desktopUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 var ipadUa = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
 
-eq(Install.DISMISS_KEY, "railrestcrew.installDismissed");
-check(Install.DISMISS_KEY !== "railrestcrew.v1", "dismissal is not the Time Book key");
+eq(Install.DISMISS_KEY, "trackclock.installDismissed");
+eq(Install.LEGACY_DISMISS_KEY, "railrestcrew.installDismissed");
+check(Install.DISMISS_KEY !== "trackclock.v1", "dismissal is not the Time Book key");
 
 var ios = Install.installState({ ua: iosUa });
 eq(ios.platform, "ios");
