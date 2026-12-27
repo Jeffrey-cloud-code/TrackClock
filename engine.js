@@ -1193,6 +1193,7 @@
       craManualTrips: normalizeCraManualTrips(data.craManualTrips || []),
       craOverrides: normalizeCraOverrides(data.craOverrides || {}),
       over10Log: Array.isArray(data.over10Log) ? data.over10Log : [],
+      statements: Array.isArray(data.statements) ? data.statements : [],
       savedAt: new Date().toISOString()
     };
   }
@@ -1217,7 +1218,8 @@
       crewRoster: mergeRoster(crewNamesFromTrips(trips), savedRoster),
       craManualTrips: normalizeCraManualTrips(obj.craManualTrips || []),
       craOverrides: normalizeCraOverrides(obj.craOverrides || {}),
-      over10Log: Array.isArray(obj.over10Log) ? obj.over10Log : []
+      over10Log: Array.isArray(obj.over10Log) ? obj.over10Log : [],
+      statements: Array.isArray(obj.statements) ? obj.statements : []
     };
   }
 

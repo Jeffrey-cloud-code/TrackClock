@@ -26,7 +26,7 @@ function memStore(seed) {
   };
 }
 
-eq(A.APP_VERSION, "2.3.0");
+eq(A.APP_VERSION, "2.4.0");
 eq(A.SHARE_URL, "https://jeffrey-cloud-code.github.io/TrackClock/");
 eq(A.HELP_EMAIL, "contact.ironwellworks@gmail.com");
 eq(A.HELP_SUBJECT, "[TrackClock] Technical Difficulty / Help");
@@ -122,7 +122,7 @@ eq(A.unreadAlerts(all.concat([{ id: "cap7-warn" }]), store).length, 1);
 var mail = A.helpMailto("The Status clock froze.");
 check(mail.indexOf("mailto:contact.ironwellworks@gmail.com?") === 0, mail);
 check(decodeURIComponent(mail).indexOf("[TrackClock] Technical Difficulty / Help") >= 0);
-check(decodeURIComponent(mail).indexOf("TrackClock 2.3.0") >= 0);
+check(decodeURIComponent(mail).indexOf("TrackClock 2.4.0") >= 0);
 check(decodeURIComponent(mail).indexOf("Status clock froze") >= 0);
 check(mail.indexOf("railrestcrew.v1") < 0);
 

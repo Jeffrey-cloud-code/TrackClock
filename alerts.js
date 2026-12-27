@@ -9,7 +9,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "2.3.0";
+  var APP_VERSION = "2.4.0";
   var SHARE_URL = "https://jeffrey-cloud-code.github.io/TrackClock/";
   var HELP_EMAIL = "contact.ironwellworks@gmail.com";
   var HELP_SUBJECT = "[TrackClock] Technical Difficulty / Help";

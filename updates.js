@@ -8,10 +8,23 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "2.3.0";
+  var APP_VERSION = "2.4.0";
   var SEEN_VERSION_KEY = "trackclock.seenVersion";
 
   var CHANGELOG = [
+    {
+      version: "2.4.0",
+      date: "Dec 2026",
+      title: "Statement Calendar & Evidence Tracker",
+      items: [
+        "Statement Calendar in Utility: tap a day to log a Formal Investigation / Statement, Notice Received, Witness / Follow-up, or Grievance Deadline.",
+        "The 60-day grievance filing deadline is calculated from the decision or event date, with color-coded calendar badges and an Upcoming & Active Statements list.",
+        "Each statement has an Evidence & Easily Obtained Info Packet: notice details, train and shift facts, people and records, and a quick evidence checklist.",
+        "Pull from Logged Trip fills train, subdivision, on-duty, tie-up, hours, rest booked, and Home / AFHT terminal from a saved Time Book trip.",
+        "Photos and files stay on this device, with a size guard. Copy or print a Statement & Evidence Packet for your union rep or ClearTrack.",
+        "Welcome quick-launch cards open Status, Utility, and the Statement Calendar. TrackClock stays 100% ad-free."
+      ]
+    },
     {
       version: "2.3.0",
       date: "Dec 2026",

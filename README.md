@@ -13,8 +13,9 @@ Rulebooks are reference presets — always verify against your local collective 
 - Home-screen icon: a brass railroad pocket watch resting on a warm timber-and-rail track.
 
 ## Screens
-- **Welcome** – landing tab with a plain-English overview, quick launch into Status and Utility, plus Share and Add to Home Screen.
-- **Utility** – Post-Book-Off Call Figure, 48-Hour Miles Calculator, Crew Alert Center, Collective Agreement & Awards Library, Check for Updates, Help, Rules, and CRA Meals.
+- **Welcome** – landing tab with a plain-English overview, quick-launch cards for Status, Log trip, Time Book, Utility, Statement Calendar, and Updates, plus Share and Add to Home Screen.
+- **Utility** – Statement Calendar & Evidence Tracker, Post-Book-Off Call Figure, 48-Hour Miles Calculator, Crew Alert Center, Collective Agreement & Awards Library, Check for Updates, Help, Rules, and CRA Meals.
+- **Statement Calendar** – month calendar and Upcoming & Active Statements list for Formal Investigations, notices, witness follow-ups, and 60-day grievance deadlines. Each statement has an evidence packet, Pull from Logged Trip, a local photo/file checklist, and Copy Evidence Summary.
 - **Status** – live on-duty / resting / available state, Rest up at, Available (and Earliest call if a call lead is set),
   rolling 7-day (60 h), 28-day (192 h), 14-day reference (112 h) and year-to-date (2,500 h reference) bars, reset-break tracker, warnings.
 - **Log trip** – fast phone entry: date, train/symbol, subdivision, origin → destination, tie-up terminal (home / away / remote home),
@@ -67,11 +68,12 @@ Rulebooks are reference presets — always verify against your local collective 
 `node tests/over10.test.js`
 `node tests/updates.test.js`
 `node tests/alerts.test.js`
+`node tests/statements.test.js`
 
 ## Files
 index.html, styles.css, rules.js (DRPR engine from Canadian Crew Log), engine.js (Time Book logic), app.js (screens),
 sw.js + manifest.webmanifest (offline/install on https; HTML, CSS, JS, and the manifest are network-first), install.js (Add to Home Screen helper), feedback.js (feedback notes),
-over10.js (Over-10 tickets and ClearTrack handoff), updates.js (changelog), alerts.js (Message Center and miles-off heads-ups), icons/, tests/, screenshots/.
+over10.js (Over-10 tickets and ClearTrack handoff), updates.js (changelog), alerts.js (Message Center and miles-off heads-ups), statements.js (Statement Calendar and evidence packets), icons/, tests/, screenshots/.
 
 Not affiliated with any railway, regulator or union. Not an official timeslip, crew system or clearance to work.
 
@@ -150,6 +152,15 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 - Footer: Created by Ironwell Works · © 2026 Ironwell Works. All rights reserved.
 - **Check for Updates** fetches a cache-busted `version.json`, updates the service worker, and reloads when a newer copy is ready. If you are already current, it says so and offers Force Refresh App.
 - Service worker cache is `trackclock-v2.3.0`. HTML, CSS, JS, JSON, and the manifest stay network-first. The Stripe tip link, pocket-watch icon, and ad-free look stay the same.
+
+## v2.4.0 — Statement Calendar & Evidence Tracker
+- **Statement Calendar** in Utility: tap a day to log a Formal Investigation / Statement, Notice Received, Witness / Follow-up, or Grievance Deadline.
+- The **60-day grievance filing deadline** is calculated from the decision or event date. Color-coded day badges and an **Upcoming & Active Statements** list keep every date in view.
+- Each statement has an **Evidence & Easily Obtained Info Packet**: incident and notice details, train and shift facts, people and records, and a quick evidence checklist.
+- **Pull from Logged Trip** fills train, subdivision, on-duty, tie-up, hours, rest booked, and Home / AFHT terminal from a saved Time Book trip.
+- Photos and files stay on this device, with a size guard. **Copy Evidence Summary** builds a plain-text packet for a union rep or ClearTrack.
+- Welcome **quick-launch cards** open Status, Utility, and the Statement Calendar.
+- Service worker cache is `trackclock-v2.4.0`. Existing v2.3.0 tools, the Stripe tip link, Help / Report Issue, and the Ironwell Works footer stay the same.
 
 ## License & Copyright
 
