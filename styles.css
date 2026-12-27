@@ -403,3 +403,15 @@ input[type=checkbox],input[type=radio]{width:22px;max-width:22px;min-width:22px;
 @media print{
   .install-banner,.install-menu,#install-modal{display:none !important}
 }
+
+/* Feedback */
+.feedback-cta{margin:18px 0 4px;text-align:center}
+.feedback-link{background:none;border:0;padding:8px 10px;color:var(--ink);font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
+.feedback-modal .field textarea{min-height:120px}
+.feedback-modal .notice{margin-top:12px}
+.feedback-modal .error{margin-top:10px}
+#feedback-card .btn{width:100%}
+@media (min-width:520px){#feedback-card .btn{width:auto}}
+@media print{
+  .feedback-cta,#feedback-modal,#feedback-card{display:none !important}
+}

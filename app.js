@@ -1,7 +1,7 @@
 /* RailRestCrew UI. All data stays in this browser (localStorage). */
 (function () {
   "use strict";
-  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall;
+  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall, F = window.RRCFeedback;
   var KEY = "railrestcrew.v1";
   var DEFAULT_SETTINGS = {
     homeTerminal: "", payMode: "hourly", hourlyRate: "", mileRate: "", tripRate: "", basicDayRate: "",
@@ -30,6 +30,8 @@
   var filters = { q: "", shortOnly: false };
   var draft = null;
   var craUi = { year: "", expanded: {}, editId: null, adding: false, draft: null };
+  var feedbackDraft = { category: "feature", message: "", contact: "" };
+  var feedbackStatus = { kind: "", text: "", issueUrl: "" };
 
   // ---------- storage ----------
   function load() {
@@ -974,19 +976,38 @@
       (state.trips.some(function (t) { return t.demo; }) ? '<button class="btn secondary" data-action="demo-clear">Remove example trips</button>' : '') +
       '<button class="btn danger" data-action="wipe">Delete all trips</button></div>' +
       '<p class="small muted">Example trips are fictional and labelled; remove them any time.</p></div>' +
+      feedbackCard() +
       '<div class="card" id="support-card"><h2>Support RailRestCrew</h2>' +
       '<p class="small" style="margin-top:0">RailRestCrew is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps MoneyMakerAI build more free tools for crews.</p>' +
       '<div class="actions"><a class="btn amber" id="tip-link" href="https://donate.stripe.com/bJefZi4IG90W1w39c08AE00" target="_blank" rel="noopener noreferrer">Leave an optional tip ♥</a></div>' +
       '<p class="small muted" style="margin-bottom:0">Opens Stripe in a new tab. Tips are pay-what-you-want in CAD. Tipping is never required.</p></div>' +
       '<div class="card" id="disclaimer-privacy"><h2>Disclaimer &amp; Privacy</h2>' +
-      '<p class="small" style="margin-top:0">Published by MoneyMakerAI. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device; nothing is sent to any server.</p>' +
+      '<p class="small" style="margin-top:0">Published by MoneyMakerAI. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device. Feedback is sent only if you choose to submit it.</p>' +
       '<p class="small" style="margin-bottom:0"><a href="privacy.html" target="_blank" rel="noopener">Read the full Privacy Policy</a></p></div>' +
       '<div class="card" id="install-card"></div>' +
       disclaimer();
   }
 
   function privacyNote() {
-    return '<p class="disclaimer privacy-note">Published by MoneyMakerAI. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device; nothing is sent to any server. © 2026 MoneyMakerAI. All rights reserved.</p>';
+    return '<p class="disclaimer privacy-note">Published by MoneyMakerAI. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device. Feedback is sent only if you choose to submit it. © 2026 MoneyMakerAI. All rights reserved.</p>';
+  }
+
+  function feedbackRulebookName() {
+    var id = E.RULESETS[state.settings.ruleset] ? state.settings.ruleset : "ca";
+    var name = (E.RULESETS[id] && E.RULESETS[id].label) || "Canada — Transport Canada Duty & Rest Period Rules";
+    if (id === "custom" && state.settings.customCountry) name += " · " + state.settings.customCountry;
+    return name;
+  }
+  function feedbackContext() {
+    return F ? F.contextFrom({ rulebook: feedbackRulebookName() }) : { rulebook: feedbackRulebookName(), appVersion: "", appDate: "" };
+  }
+  function feedbackFooter() {
+    return '<p class="feedback-cta no-print"><button type="button" class="feedback-link" data-action="feedback-open">We\'d love to hear your feedback</button></p>';
+  }
+  function feedbackCard() {
+    return '<div class="card" id="feedback-card"><h2>We\'d love to hear your feedback</h2>' +
+      '<p class="small" style="margin-top:0">Share a feature idea, a missing rule, or a bug. Your trip logs stay on this device — only the note you send is shared.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn amber" data-action="feedback-open">We\'d love to hear your feedback</button></div></div>';
   }
 
   function disclaimer() {
@@ -1248,7 +1269,7 @@
     E.setRules(rules());
     paintCraNav();
     var html = view === "now" ? renderNow() : view === "log" ? renderLog() : view === "book" ? renderBook() : view === "cra" ? renderCra() : view === "rules" ? renderRules() : renderSettings();
-    app.innerHTML = html;
+    app.innerHTML = html + feedbackFooter();
     if (banner) app.insertBefore(banner, app.firstChild);
     $all(".bottomnav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
     if (view === "log") { updatePreview(); paintCrewSuggest(); }
@@ -1267,6 +1288,7 @@
   // ---------- events ----------
   document.addEventListener("click", function (ev) {
     if (ev.target.id === "install-modal") { closeInstallModal(); return; }
+    if (ev.target.id === "feedback-modal") { closeFeedbackModal(); return; }
     var nav = ev.target.closest("[data-view]");
     if (nav) {
       var v = nav.dataset.view;
@@ -1322,6 +1344,10 @@
     if (a === "install-open") { openInstallModal(); return; }
     if (a === "install-close") { closeInstallModal(); return; }
     if (a === "install-go") { runInstallPrompt(); return; }
+    if (a === "feedback-open") { openFeedbackModal(); return; }
+    if (a === "feedback-close") { closeFeedbackModal(); return; }
+    if (a === "feedback-copy") { copyFeedback(); return; }
+    if (a === "feedback-github") { openFeedbackIssue(); return; }
     if (a === "stub-fill") {
       syncAllHm(document);
       var g = (document.getElementById("stubGross") || {}).value;
@@ -1513,6 +1539,7 @@
   });
   document.addEventListener("submit", function (ev) {
     ev.preventDefault();
+    if (ev.target.id === "feedback-form") { submitFeedback(ev.target); return; }
     if (ev.target.id === "trip-form") saveForm(ev.target);
     if (ev.target.id === "settings-form") {
       var f = new FormData(ev.target);
@@ -1875,8 +1902,164 @@
     if (ev.key === "Escape") {
       var modal = $("#install-modal");
       if (modal && !modal.hidden) closeInstallModal();
+      var fb = $("#feedback-modal");
+      if (fb && !fb.hidden) closeFeedbackModal();
     }
   });
+
+  // ---------- Feedback ----------
+  function readFeedbackForm(form) {
+    form = form || $("#feedback-form");
+    if (!form) return feedbackDraft;
+    feedbackDraft = {
+      category: (form.querySelector("#feedback-category") || {}).value || "feature",
+      message: (form.querySelector("#feedback-message") || {}).value || "",
+      contact: (form.querySelector("#feedback-contact") || {}).value || ""
+    };
+    return feedbackDraft;
+  }
+  function parsedFeedback() {
+    if (!F) return { ok: false, error: "Feedback is unavailable right now." };
+    return F.validate(readFeedbackForm());
+  }
+  function feedbackStatusHtml() {
+    if (!feedbackStatus.text) return "";
+    var extra = "";
+    if (feedbackStatus.issueUrl) {
+      extra = '<p class="small" style="margin:8px 0 0"><a href="' + esc(feedbackStatus.issueUrl) + '" target="_blank" rel="noopener noreferrer">Open the GitHub issue form</a></p>';
+    }
+    var cls = feedbackStatus.kind === "error" ? "error" : "notice" + (feedbackStatus.kind === "ok" ? " info" : "");
+    return '<div class="' + cls + '" id="feedback-status" role="status">' + esc(feedbackStatus.text) + extra + "</div>";
+  }
+  function paintFeedbackModal() {
+    var modal = $("#feedback-modal");
+    if (!modal || !F) return;
+    var ctx = feedbackContext();
+    var cats = F.CATEGORIES.map(function (c) {
+      return '<option value="' + c.id + '"' + (feedbackDraft.category === c.id ? " selected" : "") + ">" + esc(c.label) + "</option>";
+    }).join("");
+    var sendLabel = F.hasEndpoint() ? "Send feedback" : "Send on GitHub";
+    var sendHint = F.hasEndpoint()
+      ? "Sends this note to the RailRestCrew inbox. Trip logs are never included."
+      : "Opens a GitHub issue with this note filled in, so ideas stay in one place. No GitHub account? Tap Copy feedback.";
+    var mail = F.mailtoHref("RailRestCrew feedback", "");
+    modal.hidden = false;
+    modal.innerHTML = '<div class="modal feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title">' +
+      '<h2 id="feedback-title">We\'d love to hear your feedback</h2>' +
+      '<p class="small muted" style="margin-top:0">Feature ideas, missing rules, or bugs. Contact is optional — the app stays privacy-first.</p>' +
+      '<form id="feedback-form" autocomplete="off" novalidate>' +
+      '<div class="field"><label for="feedback-category">Category</label><select id="feedback-category" name="category">' + cats + "</select></div>" +
+      '<div class="field" style="margin-top:10px"><label for="feedback-message">Your note</label>' +
+      '<textarea id="feedback-message" name="message" maxlength="' + F.MAX_MESSAGE + '" placeholder="Share an idea, missing rule, or anything we can make better...">' + esc(feedbackDraft.message) + "</textarea></div>" +
+      '<div class="field" style="margin-top:10px"><label for="feedback-contact">Name or email <span class="muted">(optional)</span></label>' +
+      '<input type="text" id="feedback-contact" name="contact" maxlength="120" value="' + esc(feedbackDraft.contact) + '" placeholder="Only if you want a reply" autocomplete="off"></div>' +
+      '<p class="hint" style="margin:10px 0 0">Included automatically: ' + esc(ctx.rulebook) + " · RailRestCrew " + esc(ctx.appVersion) + " (" + esc(ctx.appDate) + "). Trip logs are never attached.</p>" +
+      feedbackStatusHtml() +
+      '<div class="actions">' +
+      '<button type="submit" class="btn amber">' + sendLabel + "</button>" +
+      '<button type="button" class="btn secondary" data-action="feedback-copy">Copy feedback</button>' +
+      (F.hasEndpoint() ? '<button type="button" class="btn secondary" data-action="feedback-github">Send on GitHub</button>' : "") +
+      (mail ? '<a class="btn secondary" href="' + esc(mail) + '">Email feedback</a>' : "") +
+      '<button type="button" class="btn secondary" data-action="feedback-close">Close</button>' +
+      "</div>" +
+      '<p class="small muted" style="margin:10px 0 0">' + sendHint + "</p>" +
+      "</form></div>";
+  }
+  function openFeedbackModal() {
+    if (!F) { toast("Feedback is unavailable right now."); return; }
+    closeInstallModal();
+    feedbackStatus = { kind: "", text: "", issueUrl: "" };
+    paintFeedbackModal();
+    var msg = $("#feedback-message");
+    if (msg) { try { msg.focus(); } catch (e) {} }
+  }
+  function closeFeedbackModal() {
+    var modal = $("#feedback-modal");
+    if (!modal) return;
+    if (!modal.hidden) readFeedbackForm();
+    modal.hidden = true;
+    modal.innerHTML = "";
+  }
+  function copyFeedback() {
+    var parsed = parsedFeedback();
+    if (!parsed.ok) {
+      feedbackStatus = { kind: "error", text: parsed.error, issueUrl: "" };
+      paintFeedbackModal();
+      return;
+    }
+    var text = F.copyText(parsed, feedbackContext());
+    function done() {
+      feedbackStatus = { kind: "ok", text: "Feedback copied. Paste it wherever you can send it.", issueUrl: "" };
+      paintFeedbackModal();
+      toast("Feedback copied");
+    }
+    function fail() {
+      feedbackStatus = { kind: "error", text: "Could not copy automatically. Select the note and copy it yourself.", issueUrl: "" };
+      paintFeedbackModal();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fail);
+    } else {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        done();
+      } catch (e) { fail(); }
+    }
+  }
+  function openFeedbackIssue() {
+    var parsed = parsedFeedback();
+    if (!parsed.ok) {
+      feedbackStatus = { kind: "error", text: parsed.error, issueUrl: "" };
+      paintFeedbackModal();
+      return;
+    }
+    var url = F.issueUrl(parsed, feedbackContext());
+    var opened = null;
+    try {
+      opened = window.open(url, "_blank");
+      if (opened) opened.opener = null;
+    } catch (e) { opened = null; }
+    feedbackStatus = {
+      kind: "ok",
+      text: opened
+        ? "GitHub should have opened with your note filled in. Review it, then submit the issue. If it did not open, use the link below."
+        : "Tap the link below to open GitHub with your note filled in.",
+      issueUrl: url
+    };
+    paintFeedbackModal();
+  }
+  function submitFeedback(form) {
+    if (!F) { toast("Feedback is unavailable right now."); return; }
+    readFeedbackForm(form);
+    var parsed = F.validate(feedbackDraft);
+    if (!parsed.ok) {
+      feedbackStatus = { kind: "error", text: parsed.error, issueUrl: "" };
+      paintFeedbackModal();
+      return;
+    }
+    if (!F.hasEndpoint()) { openFeedbackIssue(); return; }
+    feedbackStatus = { kind: "", text: "Sending…", issueUrl: "" };
+    paintFeedbackModal();
+    fetch(F.FEEDBACK_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(F.payload(parsed, feedbackContext()))
+    }).then(function (res) {
+      if (!res.ok) throw new Error("send failed");
+      feedbackDraft = { category: "feature", message: "", contact: "" };
+      feedbackStatus = { kind: "ok", text: "Thank you — your feedback was sent.", issueUrl: "" };
+      paintFeedbackModal();
+    }).catch(function () {
+      var url = F.issueUrl(parsed, feedbackContext());
+      feedbackStatus = { kind: "error", text: "Could not send just now. Copy the note, or send it as a GitHub issue.", issueUrl: url };
+      paintFeedbackModal();
+    });
+  }
 
   // ---------- start ----------
   load();
