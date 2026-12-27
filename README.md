@@ -29,12 +29,13 @@ Rulebooks are reference presets — always verify against your local collective 
   home return off-duty, groups them by AFHT, and totals eligible meals for the tax year. Shown by default for Canada; can be
   turned on or hidden in Settings.
 - **Rules** – plain summary of the active rulebook (Canada DRPR by default), plus a link to **Updates**.
-- **Updates** – changelog for TrackClock. Open it from Rules or Settings. TrackClock has no ads or promo banners.
+- **Updates** – changelog for TrackClock, plus **We'd love to hear your ideas**. Open it from Rules or Settings. TrackClock has no ads or promo banners.
 - **Settings** – optional home terminal, pay estimate (hourly, per mile, or per trip; rates blank by default), reset minimum 32/36 h,
   optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack desk key, ClearTrack inbox key, Updates, and **We'd love to hear your feedback**.
 - **Feedback** – a footer link on every screen, plus a Settings card. Opens a short form for a feature idea, rulebook request, bug report, or general note.
   Contact is optional. The note includes the active rulebook name and app version only — never trip logs. With no extra setup, **Send on GitHub**
   opens a pre-filled issue on this repository, and **Copy feedback** is there for anyone without a GitHub account.
+  The Updates page also has an inline form: pick a topic, write a note, then **Send Feedback** to open a pre-filled email to `contact.ironwellworks@gmail.com`, or **Copy Email** if the phone has no mail app.
 
 ## Over-10 and ClearTrack
 - The Over-10 Log has no item cap.
@@ -122,6 +123,11 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 ## v2.2.1 — Ad-free
 - Teamsters / TCRC banner, What's New header pill, and upgrade promo strip are removed. TrackClock stays 100% ad-free.
 - The Updates page stays available from Rules and Settings. Service worker cache is `trackclock-v2.2.1`.
+
+## v2.2.2 — Feedback on Updates
+- The Updates page has a **We'd love to hear your ideas** card for feature ideas, rulebook tweaks, and bug reports.
+- **Send Feedback** opens a pre-filled email to `contact.ironwellworks@gmail.com` with subject `[TrackClock Feedback] <Topic>` and the app version. **Copy Email** is there for phones without a default mail app.
+- Service worker cache is `trackclock-v2.2.2`. TrackClock stays 100% ad-free.
 
 ## License & Copyright
 

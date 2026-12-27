@@ -8,10 +8,29 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var APP_VERSION = "2.2.1";
+  var APP_VERSION = "2.2.2";
   var SEEN_VERSION_KEY = "trackclock.seenVersion";
 
   var CHANGELOG = [
+    {
+      version: "2.2.2",
+      date: "Dec 2026",
+      title: "Feedback on the Updates page",
+      items: [
+        "We'd love to hear your ideas: share a feature idea, rulebook tweak, or bug report from Updates.",
+        "Send Feedback opens a pre-filled email to Ironwell Works. Copy Email is there if your phone has no mail app.",
+        "TrackClock stays 100% ad-free."
+      ]
+    },
+    {
+      version: "2.2.1",
+      date: "Dec 2026",
+      title: "Ad-free",
+      items: [
+        "Promo banners and What's New strips are gone. TrackClock stays 100% ad-free.",
+        "The Updates page stays available from Rules and Settings."
+      ]
+    },
     {
       version: "2.2.0",
       date: "Dec 2026",

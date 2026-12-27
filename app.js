@@ -37,6 +37,10 @@
   var craUi = { year: "", expanded: {}, editId: null, adding: false, draft: null };
   var feedbackDraft = { category: "feature", message: "", contact: "" };
   var feedbackStatus = { kind: "", text: "", issueUrl: "" };
+  var updatesFeedbackDraft = { topic: "feature", message: "" };
+  var updatesFeedbackError = "";
+  var updatesEmailCopied = false;
+  var updatesEmailCopyTimer = null;
 
   // ---------- storage ----------
   function load() {
@@ -955,10 +959,115 @@
       privacyNote() + '</div>';
   }
 
+  function readUpdatesFeedbackForm() {
+    var topicEl = $("#updates-feedback-topic");
+    var msgEl = $("#updates-feedback-message");
+    if (topicEl) updatesFeedbackDraft.topic = topicEl.value || "feature";
+    if (msgEl) updatesFeedbackDraft.message = msgEl.value || "";
+    return updatesFeedbackDraft;
+  }
+  function clearUpdatesFeedbackError() {
+    updatesFeedbackError = "";
+    var err = $("#updates-feedback-error");
+    if (err && err.parentNode) err.parentNode.removeChild(err);
+  }
+  function syncUpdatesFeedbackMailto() {
+    var send = $("#updates-feedback-send");
+    if (!send || !F) return;
+    readUpdatesFeedbackForm();
+    send.setAttribute("href", F.updatesMailtoHref(updatesFeedbackDraft.topic, updatesFeedbackDraft.message));
+  }
+  function updatesFeedbackCard() {
+    var topics = (F && F.UPDATES_TOPICS) || [
+      { id: "feature", label: "Feature Idea" },
+      { id: "bug", label: "Bug Report" },
+      { id: "rulebook", label: "Rulebook Suggestion" },
+      { id: "general", label: "General Feedback" }
+    ];
+    var opts = topics.map(function (t) {
+      return '<option value="' + esc(t.id) + '"' + (updatesFeedbackDraft.topic === t.id ? " selected" : "") + ">" + esc(t.label) + "</option>";
+    }).join("");
+    var href = F ? F.updatesMailtoHref(updatesFeedbackDraft.topic, updatesFeedbackDraft.message) : "mailto:contact.ironwellworks@gmail.com";
+    var email = F ? F.contactEmail() : "contact.ironwellworks@gmail.com";
+    var copyLabel = updatesEmailCopied ? "Copied!" : "Copy Email";
+    return '<section class="card updates-feedback" id="updates-feedback">' +
+      '<h2>We\'d love to hear your ideas</h2>' +
+      '<p class="small" style="margin-top:0">Railroaders and crews: share a feature idea, a rulebook tweak, or a bug report. Your trip logs stay on this device — only the note you send is shared.</p>' +
+      '<form id="updates-feedback-form" autocomplete="off" novalidate>' +
+      '<div class="field"><label for="updates-feedback-topic">Topic</label>' +
+      '<select id="updates-feedback-topic" name="topic">' + opts + "</select></div>" +
+      '<div class="field" style="margin-top:10px"><label for="updates-feedback-message">Your message</label>' +
+      '<textarea id="updates-feedback-message" name="message" maxlength="' + (F ? F.MAX_MESSAGE : 4000) + '" placeholder="Tell us what would help on the road...">' + esc(updatesFeedbackDraft.message) + "</textarea></div>" +
+      (updatesFeedbackError ? '<p class="error" id="updates-feedback-error" role="alert">' + esc(updatesFeedbackError) + "</p>" : "") +
+      '<div class="actions updates-feedback-actions">' +
+      '<a class="btn amber" id="updates-feedback-send" data-action="updates-feedback-send" href="' + esc(href) + '">Send Feedback</a>' +
+      '<button type="button" class="btn secondary" id="updates-copy-email" data-action="copy-feedback-email">' + copyLabel + "</button>" +
+      "</div>" +
+      '<p class="hint" style="margin:10px 0 0">Send Feedback opens your mail app with this note ready for ' + esc(email) + ". No mail app? Tap Copy Email.</p>" +
+      "</form></section>";
+  }
+  function sendUpdatesFeedback(ev) {
+    readUpdatesFeedbackForm();
+    var message = String(updatesFeedbackDraft.message || "").trim();
+    if (!message) {
+      if (ev) ev.preventDefault();
+      updatesFeedbackError = "Please share a short note so we know how to help.";
+      render();
+      var msg = $("#updates-feedback-message");
+      if (msg) { try { msg.focus(); } catch (e) {} }
+      return false;
+    }
+    updatesFeedbackError = "";
+    syncUpdatesFeedbackMailto();
+    return true;
+  }
+  function copyFeedbackEmail() {
+    var email = F ? F.contactEmail() : "contact.ironwellworks@gmail.com";
+    function done() {
+      updatesEmailCopied = true;
+      var btn = $("#updates-copy-email");
+      if (btn) btn.textContent = "Copied!";
+      toast("Email copied");
+      if (updatesEmailCopyTimer) clearTimeout(updatesEmailCopyTimer);
+      updatesEmailCopyTimer = setTimeout(function () {
+        updatesEmailCopied = false;
+        var live = $("#updates-copy-email");
+        if (live) live.textContent = "Copy Email";
+      }, 1800);
+    }
+    function fail() {
+      toast("Could not copy automatically. The address is " + email);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(email).then(done).catch(function () {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = email;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          done();
+        } catch (e) { fail(); }
+      });
+    } else {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = email;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        done();
+      } catch (e) { fail(); }
+    }
+  }
+
   function renderUpdates() {
     if (U) U.markVersionSeen(localStorage);
     return '<div class="card"><h2>Updates / What\'s New</h2>' +
-      '<p class="small" style="margin-top:0">TrackClock ' + esc(U ? U.APP_VERSION : "2.2.1") + ' by Ironwell Works. When you are online, the app pulls the latest look and fixes automatically.</p></div>' +
+      '<p class="small" style="margin-top:0">TrackClock ' + esc(U ? U.APP_VERSION : "2.2.2") + ' by Ironwell Works. When you are online, the app pulls the latest look and fixes automatically.</p></div>' +
+      updatesFeedbackCard() +
       (U ? U.changelogHtml(esc) : "") +
       '<p class="small muted">Saved trips, CRA meal logs, crew roster, Over-10 logs, and settings stay on this device across updates.</p>' +
       disclaimer();
@@ -1436,6 +1545,8 @@
     if (a === "feedback-close") { closeFeedbackModal(); return; }
     if (a === "feedback-copy") { copyFeedback(); return; }
     if (a === "feedback-github") { openFeedbackIssue(); return; }
+    if (a === "copy-feedback-email") { copyFeedbackEmail(); return; }
+    if (a === "updates-feedback-send") { sendUpdatesFeedback(ev); return; }
     if (a === "over10-refresh") { refreshOver10Status(true); return; }
     if (a === "over10-submit") { submitOver10(); return; }
     if (a === "over10-edit") { editOver10Times(); return; }
@@ -1592,8 +1703,16 @@
       render();
       var s = $("#search"); if (s) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (e) {} }
     }
+    if (ev.target.id === "updates-feedback-message" || ev.target.id === "updates-feedback-topic") {
+      clearUpdatesFeedbackError();
+      syncUpdatesFeedbackMailto();
+    }
   });
   document.addEventListener("change", function (ev) {
+    if (ev.target.id === "updates-feedback-topic") {
+      clearUpdatesFeedbackError();
+      syncUpdatesFeedbackMailto();
+    }
     if (ev.target.id === "shortOnly") { filters.shortOnly = ev.target.checked; render(); }
     if (ev.target.id === "groupMode") { state.settings.groupMode = ev.target.value; save(); render(); }
     if (ev.target.id === "craYear") { craUi.year = ev.target.value; render(); }
@@ -1641,6 +1760,7 @@
   document.addEventListener("submit", function (ev) {
     ev.preventDefault();
     if (ev.target.id === "feedback-form") { submitFeedback(ev.target); return; }
+    if (ev.target.id === "updates-feedback-form") { sendUpdatesFeedback(ev); return; }
     if (ev.target.id === "over10-form") { submitOver10(); return; }
     if (ev.target.id === "trip-form") saveForm(ev.target);
     if (ev.target.id === "settings-form") {

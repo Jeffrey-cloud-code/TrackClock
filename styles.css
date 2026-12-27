@@ -458,3 +458,13 @@ input[type=checkbox],input[type=radio]{width:22px;max-width:22px;min-width:22px;
 .updates-list{margin:8px 0 0;padding-left:1.2em}
 .updates-list li{margin:6px 0}
 .updates-release h2 .muted{font-weight:700}
+
+/* Updates page feedback card (v2.2.2) */
+.updates-feedback{border:2px solid var(--amber);background:#ffffff}
+.updates-feedback h2{color:#111111}
+.updates-feedback textarea{min-height:120px}
+.updates-feedback-actions{margin-top:12px}
+.updates-feedback-actions .btn{flex:1 1 140px}
+@media print{
+  .updates-feedback{display:none !important}
+}
