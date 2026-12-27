@@ -13,6 +13,8 @@ Rulebooks are reference presets — always verify against your local collective 
 - Home-screen icon: a brass railroad pocket watch resting on a warm timber-and-rail track.
 
 ## Screens
+- **Welcome** – landing tab with a plain-English overview, quick launch into Status and Utility, plus Share and Add to Home Screen.
+- **Utility** – Post-Book-Off Call Figure, 48-Hour Miles Calculator, Crew Alert Center, Collective Agreement & Awards Library, Check for Updates, Help, Rules, and CRA Meals.
 - **Status** – live on-duty / resting / available state, Rest up at, Available (and Earliest call if a call lead is set),
   rolling 7-day (60 h), 28-day (192 h), 14-day reference (112 h) and year-to-date (2,500 h reference) bars, reset-break tracker, warnings.
 - **Log trip** – fast phone entry: date, train/symbol, subdivision, origin → destination, tie-up terminal (home / away / remote home),
@@ -29,9 +31,13 @@ Rulebooks are reference presets — always verify against your local collective 
   home return off-duty, groups them by AFHT, and totals eligible meals for the tax year. Shown by default for Canada; can be
   turned on or hidden in Settings.
 - **Rules** – plain summary of the active rulebook (Canada DRPR by default), plus a link to **Updates**.
-- **Updates** – changelog for TrackClock, plus **We'd love to hear your ideas**. Open it from Rules or Settings. TrackClock has no ads or promo banners.
+- **Updates** – changelog for TrackClock, plus **Check for Updates**, **Force Refresh App**, and **We'd love to hear your ideas**. Open it from the header, Rules, or Settings. TrackClock has no ads or promo banners.
+- **Message / Alert Center** – header **Alerts** button with an unread badge. Heads-ups when you are approaching DRPR duty or rest limits, or a 48-hour mileage rest at 1,075 / 2,150 / 3,225 chargeable miles.
+- **48-Hour Miles Calculator** – enter current period miles, add or subtract trips or custom amounts, and see miles left to the next 48-hour rest with a progress bar. Cites Article 18.20. After book-off, Status shows Call Figure, Rest Up Time, and the rest booked, citing Articles 57.01 / 80.01 and the 2025 Kaplan Award.
+- **Collective Agreement & Awards Library** – collapsible tabs with external links to the consolidated agreements, Kaplan Award, mileage-rest awards, and DRPR AFHT pilot.
+- **Help, Share & Install** – Copy Link / Share for `https://jeffrey-cloud-code.github.io/TrackClock/`, Add to Home Screen steps, an older-version reinstall notice, and **Help / Report a Technical Difficulty**.
 - **Settings** – optional home terminal, pay estimate (hourly, per mile, or per trip; rates blank by default), reset minimum 32/36 h,
-  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack desk key, ClearTrack inbox key, Updates, and **We'd love to hear your feedback**.
+  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack desk key, ClearTrack inbox key, Updates, Share, Install, Help, and **We'd love to hear your feedback**.
 - **Feedback** – a footer link on every screen, plus a Settings card. Opens a short form for a feature idea, rulebook request, bug report, or general note.
   Contact is optional. The note includes the active rulebook name and app version only — never trip logs. With no extra setup, **Send on GitHub**
   opens a pre-filled issue on this repository, and **Copy feedback** is there for anyone without a GitHub account.
@@ -60,11 +66,12 @@ Rulebooks are reference presets — always verify against your local collective 
 `node tests/feedback.test.js`
 `node tests/over10.test.js`
 `node tests/updates.test.js`
+`node tests/alerts.test.js`
 
 ## Files
 index.html, styles.css, rules.js (DRPR engine from Canadian Crew Log), engine.js (Time Book logic), app.js (screens),
 sw.js + manifest.webmanifest (offline/install on https; HTML, CSS, JS, and the manifest are network-first), install.js (Add to Home Screen helper), feedback.js (feedback notes),
-over10.js (Over-10 tickets and ClearTrack handoff), updates.js (changelog and Teamsters / TCRC banner), icons/, tests/, screenshots/.
+over10.js (Over-10 tickets and ClearTrack handoff), updates.js (changelog), alerts.js (Message Center and miles-off heads-ups), icons/, tests/, screenshots/.
 
 Not affiliated with any railway, regulator or union. Not an official timeslip, crew system or clearance to work.
 
@@ -128,6 +135,21 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 - The Updates page has a **We'd love to hear your ideas** card for feature ideas, rulebook tweaks, and bug reports.
 - **Send Feedback** opens a pre-filled email to `contact.ironwellworks@gmail.com` with subject `[TrackClock Feedback] <Topic>` and the app version. **Copy Email** is there for phones without a default mail app.
 - Service worker cache is `trackclock-v2.2.2`. TrackClock stays 100% ad-free.
+
+## v2.3.0 — Message Center, share, install, and help
+- **Message / Alert Center** with an unread badge for approaching DRPR limits and 48-hour mileage rest at 1,075, 2,150, and 3,225 chargeable miles.
+- **48-Hour Miles Calculator** adds or subtracts trip or custom miles and shows miles left to the next threshold.
+- After book-off, Status shows Call Figure, Rest Up Time, and the rest booked, with the 60-minute revise-rest note.
+- Call time presets follow the 2025 CPKC/TCRC Kaplan Award (90 min AFHT, 2 hr Home Terminal) plus 2.5 / 3.5 / 4 hr local options, a custom input, and an optional 30-min courtesy call.
+- **Collective Agreement & Awards Library** uses collapsible tabs with clickable source links for the consolidated agreements, 2025 Kaplan Award, mileage-rest awards, and the DRPR AFHT pilot.
+- **Welcome** and **Utility** tabs keep the phone layout clean: Welcome explains the app, Utility holds the crew tools.
+- Warm night-shift palette with lantern-amber accents, a Welcome rail banner, and light inline SVG tool icons.
+- **Share TrackClock** with Copy Link and Share, plus a plain-English Add to Home Screen guide.
+- Older home-screen copies: remove the old icon and re-add TrackClock from the live link.
+- **Help / Report a Technical Difficulty** emails `contact.ironwellworks@gmail.com`.
+- Footer: Created by Ironwell Works · © 2026 Ironwell Works. All rights reserved.
+- **Check for Updates** fetches a cache-busted `version.json`, updates the service worker, and reloads when a newer copy is ready. If you are already current, it says so and offers Force Refresh App.
+- Service worker cache is `trackclock-v2.3.0`. HTML, CSS, JS, JSON, and the manifest stay network-first. The Stripe tip link, pocket-watch icon, and ad-free look stay the same.
 
 ## License & Copyright
 

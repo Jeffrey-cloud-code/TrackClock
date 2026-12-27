@@ -609,6 +609,12 @@
     } else {
       settings.craReimbursement = Number(settings.craReimbursement);
     }
+    if (settings.milesOffCurrent === "" || settings.milesOffCurrent == null || !isFinite(Number(settings.milesOffCurrent)) || Number(settings.milesOffCurrent) < 0) {
+      settings.milesOffCurrent = "";
+    } else {
+      settings.milesOffCurrent = Number(settings.milesOffCurrent);
+    }
+    settings.courtesyCall = settings.courtesyCall === true || settings.courtesyCall === "true" || settings.courtesyCall === 1 || settings.courtesyCall === "1";
     return settings;
   }
 
