@@ -220,7 +220,7 @@ var restored = E.readBackup(backup);
 eq(restored.trips[0].crew[0].role, "Engineer");
 check(restored.crewRoster.indexOf("Jordan Lee") >= 0);
 check(restored.crewRoster.indexOf("Pat Singh") >= 0);
-assert.throws(function () { E.readBackup("{}"); }, /not a RailRestCrew backup/);
+assert.throws(function () { E.readBackup("{}"); }, /not a TrackClock backup/);
 passed++;
 
 var csvTrip = E.normalizeTrip({
@@ -299,7 +299,7 @@ check(/Install app or Add to Home screen/.test(Install.instructions("android-man
 var desk = Install.installState({ ua: desktopUa });
 eq(desk.mode, "desktop");
 eq(desk.showBanner, true);
-check(/Install RailRestCrew/.test(Install.instructions("desktop").steps[0]));
+check(/Install TrackClock/.test(Install.instructions("desktop").steps[0]));
 check(/bookmark/i.test(Install.instructions("desktop").steps[1]));
 
 var deskNative = Install.installState({ ua: desktopUa, hasPrompt: true });

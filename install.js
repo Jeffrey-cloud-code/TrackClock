@@ -1,5 +1,5 @@
 /**
- * RailRestCrew install / Add to Home Screen helper.
+ * TrackClock install / Add to Home Screen helper.
  * Decides what to show. The page applies it and remembers a dismissal in
  * localStorage under DISMISS_KEY (separate from the Time Book).
  */
@@ -88,7 +88,7 @@
     if (mode === "native") {
       return {
         title: "Install on your phone",
-        lead: "Add RailRestCrew so it opens like an app and works offline.",
+        lead: "Add TrackClock so it opens like an app and works offline.",
         steps: ["Tap Install App."]
       };
     }
@@ -106,7 +106,7 @@
       title: "Install or bookmark",
       lead: "On a computer:",
       steps: [
-        "In Chrome or Edge, use the install icon in the address bar, or the browser menu, then Install RailRestCrew.",
+        "In Chrome or Edge, use the install icon in the address bar, or the browser menu, then Install TrackClock.",
         "Or bookmark this page and open it whenever you need your Time Book."
       ]
     };

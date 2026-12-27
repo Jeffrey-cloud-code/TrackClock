@@ -1,8 +1,10 @@
-/* RailRestCrew UI. All data stays in this browser (localStorage). */
+/* TrackClock UI. All data stays in this browser (localStorage). */
 (function () {
   "use strict";
-  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall;
-  var KEY = "railrestcrew.v1";
+  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall, F = window.RRCFeedback, O = window.TCOver10;
+  var KEY = "trackclock.v1";
+  var LEGACY_KEY = "railrestcrew.v1";
+  var OVER10_KEY = "trackclock.over10.v1";
   var DEFAULT_SETTINGS = {
     homeTerminal: "", payMode: "hourly", hourlyRate: "", mileRate: "", tripRate: "", basicDayRate: "",
     otAfter8: false, shiftDiff: false, shiftDiffAfternoon: "", shiftDiffNight: "",
@@ -11,7 +13,8 @@
     customMaxDuty: "", customRestHome: "", customRestAway: "", customCap7: "", customCap28: "", customCapMode: "rolling", customResetHours: "",
     auMaxDuty: "", auRestHome: "", auRestAway: "", nzMaxDuty: "", nzRestHome: "", nzRestAway: "",
     distanceUnit: "auto",
-    craMealsVisible: "auto", craMealRate: 23, craDeductionPct: 50, craReimbursement: ""
+    craMealsVisible: "auto", craMealRate: 23, craDeductionPct: 50, craReimbursement: "",
+    clearTrackInboxKey: ""
   };
   var RAILROAD_OPTIONS = ["CPKC", "CN", "VIA Rail", "BNSF", "Union Pacific (UP)", "CSX", "Norfolk Southern (NS)", "Amtrak", "Network Rail", "Aurizon", "Pacific National", "KiwiRail"];
   var RULESET_OPTIONS = [
@@ -23,35 +26,48 @@
     ["custom", "Custom / Worldwide — set your own limits"]
   ];
 
-  var state = { trips: [], settings: Object.assign({}, DEFAULT_SETTINGS), crewRoster: [], craManualTrips: [], craOverrides: {} };
+  var state = { trips: [], settings: Object.assign({}, DEFAULT_SETTINGS), crewRoster: [], craManualTrips: [], craOverrides: {}, over10Log: [] };
+  var over10Ui = { tripId: "", draft: null, editing: false, status: "", openUrl: "" };
   var deferredInstall = null;
   var view = "now";
   var editingId = null;
   var filters = { q: "", shortOnly: false };
   var draft = null;
   var craUi = { year: "", expanded: {}, editId: null, adding: false, draft: null };
+  var feedbackDraft = { category: "feature", message: "", contact: "" };
+  var feedbackStatus = { kind: "", text: "", issueUrl: "" };
 
   // ---------- storage ----------
   function load() {
     try {
-      var raw = localStorage.getItem(KEY);
-      if (!raw) return;
-      var obj = E.unpackBook(raw);
-      state.trips = obj.trips;
-      state.settings = Object.assign({}, DEFAULT_SETTINGS, E.migrateSettings(obj.settings || {}, { legacyBook: !(obj.settings && obj.settings.distanceUnit) }));
-      state.settings.clock24 = true;
-      if (!E.RULESETS[state.settings.ruleset]) state.settings.ruleset = "ca";
-      state.crewRoster = obj.crewRoster || [];
-      state.craManualTrips = obj.craManualTrips || [];
-      state.craOverrides = obj.craOverrides || {};
+      var raw = localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY);
+      if (raw) {
+        var obj = E.unpackBook(raw);
+        state.trips = obj.trips;
+        state.settings = Object.assign({}, DEFAULT_SETTINGS, E.migrateSettings(obj.settings || {}, { legacyBook: !(obj.settings && obj.settings.distanceUnit) }));
+        state.settings.clock24 = true;
+        if (!E.RULESETS[state.settings.ruleset]) state.settings.ruleset = "ca";
+        state.crewRoster = obj.crewRoster || [];
+        state.craManualTrips = obj.craManualTrips || [];
+        state.craOverrides = obj.craOverrides || {};
+        state.over10Log = O ? O.normalizeLog(obj.over10Log || []) : [];
+      }
+      if (!state.over10Log.length) {
+        try {
+          var extra = localStorage.getItem(OVER10_KEY);
+          if (extra && O) state.over10Log = O.normalizeLog(JSON.parse(extra));
+        } catch (e2) {}
+      }
     } catch (e) { console.warn("Could not read saved Time Book", e); }
   }
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(E.packBook({
         trips: state.trips, settings: state.settings, crewRoster: state.crewRoster,
-        craManualTrips: state.craManualTrips, craOverrides: state.craOverrides
+        craManualTrips: state.craManualTrips, craOverrides: state.craOverrides,
+        over10Log: state.over10Log
       })));
+      localStorage.setItem(OVER10_KEY, JSON.stringify(state.over10Log || []));
       return true;
     } catch (e) { toast("Could not save — storage may be full or blocked."); return false; }
   }
@@ -312,10 +328,10 @@
         '<div class="sub">' + (st.rest ? "Rest complete since " + clock(st.available) + ". " : "") + 'Ready for your next call.</div>' +
         '<div class="actions"><button class="btn amber" data-action="onduty">On duty now</button></div></section>';
     } else {
-      h += '<section class="hero"><div class="label">Welcome to RailRestCrew</div><div class="big">Your Time Book is empty</div>' +
+      h += '<section class="hero"><div class="label">Welcome to TrackClock</div><div class="big">Your Time Book is empty</div>' +
         '<div class="sub">For rail crews worldwide. Log your first trip and rest, call time and duty totals follow the rulebook you pick. Canada is the default.</div>' +
-        '<div class="actions"><button class="btn amber" data-action="onduty">On duty now</button><button class="btn secondary" style="color:#f4efe3;border-color:#f4efe3" data-view="log">Log a past trip</button>' +
-        '<button class="btn secondary" style="color:#f4efe3;border-color:#f4efe3" data-action="demo">Try example trips</button></div></section>';
+        '<div class="actions"><button class="btn amber" data-action="onduty">On duty now</button><button class="btn secondary" style="color:#ffffff;border-color:#ffffff" data-view="log">Log a past trip</button>' +
+        '<button class="btn secondary" style="color:#ffffff;border-color:#ffffff" data-action="demo">Try example trips</button></div></section>';
     }
 
     st.warnings.forEach(function (w) {
@@ -412,8 +428,10 @@
     var c = E.computeTrip(t, state.trips);
     var route = [t.origin, t.destination].filter(Boolean).join(" → ");
     var pay = E.tripPay(t, state.settings);
-    return '<div class="tcard ' + (t.shortClaim ? "short" : "") + (t.offDuty ? "" : " open") + '" data-edit="' + esc(t.id) + '">' +
-      '<div class="r1"><span>' + esc(t.date) + (t.train ? " · " + esc(t.train) : "") + (t.shortClaim ? ' <span class="tag">SHORT</span>' : "") + demoTag(t) + '</span>' +
+    var over = over10ForTrip(t);
+    var vis = over ? over10VisualClass(over) : "";
+    return '<div class="tcard ' + (t.shortClaim ? "short" : "") + (t.offDuty ? "" : " open") + (vis ? " " + vis : "") + '" data-edit="' + esc(t.id) + '">' +
+      '<div class="r1"><span>' + esc(t.date) + (t.train ? " · " + esc(t.train) : "") + (t.shortClaim ? ' <span class="tag">SHORT</span>' : "") + demoTag(t) + over10Badges(over) + '</span>' +
       '<span class="mono">' + (c.dutyHours != null ? dur(c.dutyHours) : "on duty") + '</span></div>' +
       '<div class="r2"><span class="mono">' + esc(t.onTime) + ' → ' + (t.offTime ? esc(t.offTime) + (t.overnight ? " (+1)" : "") : "…") + '</span>' +
       (route ? '<span>' + esc(route) + '</span>' : '') + '<span class="muted">Tied up: ' + termLabel(t.terminalType) + '</span>' +
@@ -423,6 +441,8 @@
         (c.rest.bookedApplied ? '<span>Available <span class="mono">' + clock(c.rest.available) + '</span></span>' : '') +
         (c.h7 != null && !compact ? '<span>7d ' + c.h7.toFixed(1) + 'h · 28d ' + c.h28.toFixed(1) + 'h</span>' : '') +
         (pay ? '<span>Est. ' + money(pay.amount) + '</span>' : '') + '</div>' : '') +
+      over10Meta(over) +
+      (!over && O && O.isOver10(c.dutyHours) && !t.demo ? '<div class="card-actions"><button type="button" class="btn small amber" data-action="over10-review" data-trip="' + esc(t.id) + '">Review Over-10 report</button></div>' : "") +
       cardActions(t) +
       '</div>';
   }
@@ -733,8 +753,11 @@
     }
     save();
     toast(editingId ? "Trip updated" : "Trip saved to your Time Book");
+    var savedId = t.id;
+    var duty = d && d.hours != null ? d.hours : E.dutyHours(t);
     editingId = null; draft = null;
     go("book");
+    if (O && O.isOver10(duty) && !t.demo) openOver10Modal(savedId);
   }
 
   // ---------- Time Book ----------
@@ -750,7 +773,7 @@
     var list = all.filter(matches);
     var mode = state.settings.groupMode || "month";
     var rrName = (state.settings.railroad || "").trim();
-    var h = '<div class="print-head">RailRestCrew Time Book' + (rrName ? " · " + esc(rrName) : "") + " · " + (rrName ? rulesetBadge().replace(/^.*? · /, "") : rulesetBadge()) + '</div>' +
+    var h = '<div class="print-head">TrackClock Time Book' + (rrName ? " · " + esc(rrName) : "") + " · " + (rrName ? rulesetBadge().replace(/^.*? · /, "") : rulesetBadge()) + '</div>' +
       '<div class="card"><h2>Time Book' + (rrName ? ' <span class="muted small">· ' + esc(rrName) + '</span>' : "") + '</h2>' +
       '<div class="toolbar"><input type="search" id="search" placeholder="Search train, place, crew, notes…" value="' + esc(filters.q) + '" aria-label="Search trips">' +
       '<select id="groupMode" aria-label="Group by"><option value="month"' + (mode === "month" ? " selected" : "") + '>By month</option><option value="half"' + (mode === "half" ? " selected" : "") + '>Semi-monthly (1–15 / 16–end)</option></select>' +
@@ -761,6 +784,7 @@
       (E.craMealsVisible(state.settings) ? '<button class="btn secondary small" data-view="cra">CRA Meals</button>' : '') +
       '</div>' + removeExamplesBtn() + '</div>';
     h += hoursWorkedCard(false);
+    h += over10LogCard();
     if (!all.length) return h + '<div class="card empty">No trips yet. Tap <b>Log trip</b> to start your Time Book.</div>' + disclaimer();
     if (!list.length) return h + '<div class="card empty">No trips match.</div>';
 
@@ -778,8 +802,10 @@
         var c = E.computeTrip(t, all);
         var p = E.tripPay(t, state.settings);
         var notes = [t.deadhead ? "DH" : "", t.heldAway != null ? "HA " + dur(t.heldAway) : "", t.wageClaim, t.notes].filter(Boolean).join(" · ");
-        h += '<tr class="' + (t.shortClaim ? "short" : "") + (t.offDuty ? "" : " open") + '" data-edit="' + esc(t.id) + '">' +
-          '<td class="mono">' + esc(t.date.slice(5)) + (t.shortClaim ? ' <span class="tag">SHORT</span>' : '') + demoTag(t) + '</td>' +
+        var over = over10ForTrip(t);
+        var vis = over ? over10VisualClass(over) : "";
+        h += '<tr class="' + (t.shortClaim ? "short" : "") + (t.offDuty ? "" : " open") + (vis ? " " + vis : "") + '" data-edit="' + esc(t.id) + '">' +
+          '<td class="mono">' + esc(t.date.slice(5)) + (t.shortClaim ? ' <span class="tag">SHORT</span>' : '') + demoTag(t) + over10Badges(over) + (over && over.ticketId ? '<div class="flags">' + esc(over.ticketId) + '</div>' : '') + '</td>' +
           '<td>' + esc(t.train) + (t.subdivision ? '<div class="flags">' + esc(t.subdivision) + '</div>' : '') + '</td>' +
           '<td>' + esc([t.origin, t.destination].filter(Boolean).join(" → ")) + '</td>' +
           '<td>' + termLabel(t.terminalType) + (t.tieUpStation ? '<div class="flags">Tie-up station: ' + esc(t.tieUpStation) + '</div>' : '') + '</td>' +
@@ -935,6 +961,7 @@
       '</div><div class="actions"><button class="btn" type="submit">Save country &amp; time zone</button></div></form></div>';
     return countryBlock + '<form id="settings-form" class="card" autocomplete="off"><h2>Settings</h2><div class="grid">' +
       field("homeTerminal", "Home terminal (optional)", '<input type="text" id="homeTerminal" name="homeTerminal" value="' + v("homeTerminal") + '">', "Used as the default origin.", true) +
+      field("clearTrackInboxKey", "ClearTrack inbox key (optional)", '<input type="text" id="clearTrackInboxKey" name="clearTrackInboxKey" value="' + v("clearTrackInboxKey") + '" autocomplete="off" spellcheck="false">', "Paste the union desk inbox key from ClearTrack Settings if you have one. Over-10 reports still try the live ClearTrack Over-10 API first.", true) +
       '<div class="field full"><label for="payMode">Pay estimate method</label><select id="payMode" name="payMode">' +
         '<option value="hourly"' + (s.payMode === "hourly" ? " selected" : "") + '>Yard / Hourly</option>' +
         '<option value="mileage"' + (s.payMode === "mileage" ? " selected" : "") + '>Road / Mileage (per 100 miles)</option>' +
@@ -974,23 +1001,42 @@
       (state.trips.some(function (t) { return t.demo; }) ? '<button class="btn secondary" data-action="demo-clear">Remove example trips</button>' : '') +
       '<button class="btn danger" data-action="wipe">Delete all trips</button></div>' +
       '<p class="small muted">Example trips are fictional and labelled; remove them any time.</p></div>' +
-      '<div class="card" id="support-card"><h2>Support RailRestCrew</h2>' +
-      '<p class="small" style="margin-top:0">RailRestCrew is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps MoneyMakerAI build more free tools for crews.</p>' +
+      feedbackCard() +
+      '<div class="card" id="support-card"><h2>Support TrackClock</h2>' +
+      '<p class="small" style="margin-top:0">TrackClock is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps Ironwell Works build more free tools for crews.</p>' +
       '<div class="actions"><a class="btn amber" id="tip-link" href="https://donate.stripe.com/bJefZi4IG90W1w39c08AE00" target="_blank" rel="noopener noreferrer">Leave an optional tip ♥</a></div>' +
       '<p class="small muted" style="margin-bottom:0">Opens Stripe in a new tab. Tips are pay-what-you-want in CAD. Tipping is never required.</p></div>' +
       '<div class="card" id="disclaimer-privacy"><h2>Disclaimer &amp; Privacy</h2>' +
-      '<p class="small" style="margin-top:0">Published by MoneyMakerAI. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device; nothing is sent to any server.</p>' +
+      '<p class="small" style="margin-top:0">Published by Ironwell Works. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: trip logs stay on your device. Over-10 reports and feedback are sent only if you choose to submit them.</p>' +
       '<p class="small" style="margin-bottom:0"><a href="privacy.html" target="_blank" rel="noopener">Read the full Privacy Policy</a></p></div>' +
       '<div class="card" id="install-card"></div>' +
       disclaimer();
   }
 
   function privacyNote() {
-    return '<p class="disclaimer privacy-note">Published by MoneyMakerAI. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: all trip logs and settings stay privately on your device; nothing is sent to any server. © 2026 MoneyMakerAI. All rights reserved.</p>';
+    return '<p class="disclaimer privacy-note">Published by Ironwell Works. Reference tool only — always verify with your railroad\'s official rules, bulletins, and collective agreement. Privacy: trip logs stay on your device. Over-10 reports and feedback are sent only if you choose to submit them. © 2026 Ironwell Works (Ontario BIN 1001862103). All rights reserved.</p>';
+  }
+
+  function feedbackRulebookName() {
+    var id = E.RULESETS[state.settings.ruleset] ? state.settings.ruleset : "ca";
+    var name = (E.RULESETS[id] && E.RULESETS[id].label) || "Canada — Transport Canada Duty & Rest Period Rules";
+    if (id === "custom" && state.settings.customCountry) name += " · " + state.settings.customCountry;
+    return name;
+  }
+  function feedbackContext() {
+    return F ? F.contextFrom({ rulebook: feedbackRulebookName() }) : { rulebook: feedbackRulebookName(), appVersion: "", appDate: "" };
+  }
+  function feedbackFooter() {
+    return '<p class="feedback-cta no-print"><button type="button" class="feedback-link" data-action="feedback-open">We\'d love to hear your feedback</button></p>';
+  }
+  function feedbackCard() {
+    return '<div class="card" id="feedback-card"><h2>We\'d love to hear your feedback</h2>' +
+      '<p class="small" style="margin-top:0">Share a feature idea, a missing rule, or a bug. Your trip logs stay on this device — only the note you send is shared.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn amber" data-action="feedback-open">We\'d love to hear your feedback</button></div></div>';
   }
 
   function disclaimer() {
-    return '<p class="disclaimer">RailRestCrew is an unofficial personal notebook and estimator for rail crews worldwide. It is not affiliated with or endorsed by any railway, regulator or union, and it is not an official timeslip, crew system or clearance to work. Rulebooks are reference presets — always check the official rules, your collective agreement and company system.</p>';
+    return '<p class="disclaimer">TrackClock is an unofficial personal notebook and estimator for rail crews worldwide. It is not affiliated with or endorsed by any railway, regulator or union, and it is not an official timeslip, crew system or clearance to work. Rulebooks are reference presets — always check the official rules, your collective agreement and company system.</p>';
   }
 
   // ---------- demo ----------
@@ -1112,7 +1158,7 @@
     var sum = E.craSummary(rows, craUi.year, state.settings);
     var yearRows = E.craFilterYear(rows, craUi.year);
     var rrName = (state.settings.railroad || "").trim();
-    var h = '<div class="print-head">RailRestCrew CRA TL2 Simplified Method · ' + (craUi.year === "all" ? "All years" : craUi.year) +
+    var h = '<div class="print-head">TrackClock CRA TL2 Simplified Method · ' + (craUi.year === "all" ? "All years" : craUi.year) +
       (rrName ? " · " + esc(rrName) : "") + (state.settings.homeTerminal ? " · Home terminal " + esc(state.settings.homeTerminal) : "") + '</div>';
     h += '<div class="card"><h2>CRA Meals (TL2)</h2>' +
       '<p class="small muted" style="margin-top:0">Simplified method for railway and transport crews: $' + Number(sum.mealRate).toFixed(2) +
@@ -1248,7 +1294,7 @@
     E.setRules(rules());
     paintCraNav();
     var html = view === "now" ? renderNow() : view === "log" ? renderLog() : view === "book" ? renderBook() : view === "cra" ? renderCra() : view === "rules" ? renderRules() : renderSettings();
-    app.innerHTML = html;
+    app.innerHTML = html + feedbackFooter();
     if (banner) app.insertBefore(banner, app.firstChild);
     $all(".bottomnav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
     if (view === "log") { updatePreview(); paintCrewSuggest(); }
@@ -1267,6 +1313,8 @@
   // ---------- events ----------
   document.addEventListener("click", function (ev) {
     if (ev.target.id === "install-modal") { closeInstallModal(); return; }
+    if (ev.target.id === "feedback-modal") { closeFeedbackModal(); return; }
+    if (ev.target.id === "over10-modal") { return; }
     var nav = ev.target.closest("[data-view]");
     if (nav) {
       var v = nav.dataset.view;
@@ -1305,14 +1353,16 @@
       save(); toast("Trip deleted"); render(); return;
     }
     if (ev.target.closest("[data-del-cancel]")) { ev.stopPropagation(); pendingDelete = null; render(); return; }
-    var edit = ev.target.closest("[data-edit]");
-    if (edit) {
-      var t = state.trips.filter(function (x) { return x.id === edit.dataset.edit; })[0];
-      if (t) { editingId = t.id; draft = Object.assign({}, t, { nextDay: t.overnight && t.offTime >= t.onTime }); go("log"); }
+    if (ev.target.closest(".over10-loss") || (ev.target.closest("a") && ev.target.closest(".over10-log, .tcard"))) return;
+    var act = ev.target.closest("[data-action]");
+    if (!act) {
+      var edit = ev.target.closest("[data-edit]");
+      if (edit) {
+        var t = state.trips.filter(function (x) { return x.id === edit.dataset.edit; })[0];
+        if (t) { editingId = t.id; draft = Object.assign({}, t, { nextDay: t.overnight && t.offTime >= t.onTime }); go("log"); }
+      }
       return;
     }
-    var act = ev.target.closest("[data-action]");
-    if (!act) return;
     var a = act.dataset.action;
     if (a === "install-dismiss") {
       try { localStorage.setItem(I.DISMISS_KEY, "1"); } catch (e) {}
@@ -1322,6 +1372,16 @@
     if (a === "install-open") { openInstallModal(); return; }
     if (a === "install-close") { closeInstallModal(); return; }
     if (a === "install-go") { runInstallPrompt(); return; }
+    if (a === "feedback-open") { openFeedbackModal(); return; }
+    if (a === "feedback-close") { closeFeedbackModal(); return; }
+    if (a === "feedback-copy") { copyFeedback(); return; }
+    if (a === "feedback-github") { openFeedbackIssue(); return; }
+    if (a === "over10-refresh") { refreshOver10Status(true); return; }
+    if (a === "over10-submit") { submitOver10(); return; }
+    if (a === "over10-edit") { editOver10Times(); return; }
+    if (a === "over10-close") { closeOver10Modal(); return; }
+    if (a === "over10-open-ct") { window.open(O ? O.OPEN_URL : "https://cleartrack.apps.grok.bot/", "_blank", "noopener"); return; }
+    if (a === "over10-review") { openOver10Modal(act.dataset.trip); return; }
     if (a === "stub-fill") {
       syncAllHm(document);
       var g = (document.getElementById("stubGross") || {}).value;
@@ -1406,16 +1466,16 @@
     } else if (a === "delete-trip-cancel") {
       pendingDelete = null; render();
     } else if (a === "csv") {
-      download("RailRestCrew-TimeBook-" + todayStr() + ".csv", E.toCSV(state.trips, state.settings), "text/csv;charset=utf-8");
+      download("TrackClock-TimeBook-" + todayStr() + ".csv", E.toCSV(state.trips, state.settings), "text/csv;charset=utf-8");
       toast("CSV downloaded");
     } else if (a === "backup") {
-      download("RailRestCrew-backup-" + todayStr() + ".json", E.makeBackup({
+      download("TrackClock-backup-" + todayStr() + ".json", E.makeBackup({
         trips: state.trips, settings: state.settings, crewRoster: state.crewRoster,
-        craManualTrips: state.craManualTrips, craOverrides: state.craOverrides
+        craManualTrips: state.craManualTrips, craOverrides: state.craOverrides, over10Log: state.over10Log
       }), "application/json");
       toast("Backup downloaded");
     } else if (a === "cra-csv") {
-      download("RailRestCrew-CRA-TL2-" + (craUi.year || todayStr()) + ".csv", E.craToCSV(craBookRows(), craUi.year || "all", state.settings), "text/csv;charset=utf-8");
+      download("TrackClock-CRA-TL2-" + (craUi.year || todayStr()) + ".csv", E.craToCSV(craBookRows(), craUi.year || "all", state.settings), "text/csv;charset=utf-8");
       toast("CRA TL2 CSV downloaded");
     } else if (a === "cra-add") {
       craUi.adding = true; craUi.editId = null; craUi.draft = craBlankDraft(); render();
@@ -1453,7 +1513,7 @@
       save(); toast("Example trips removed"); render();
     } else if (a === "wipe") {
       if (confirm("Delete ALL trips from this device? Download a backup first if you want to keep them.")) {
-        state.trips = []; state.craManualTrips = []; state.craOverrides = {};
+        state.trips = []; state.craManualTrips = []; state.craOverrides = {}; state.over10Log = [];
         save(); toast("All trips deleted"); render();
       }
     }
@@ -1505,6 +1565,13 @@
             state.craManualTrips = (data.craManualTrips || []).slice();
             state.craOverrides = Object.assign({}, data.craOverrides || {});
           }
+          if (O) {
+            if (merge) {
+              (data.over10Log || []).forEach(function (row) { state.over10Log = O.upsert(state.over10Log, row); });
+            } else {
+              state.over10Log = O.normalizeLog(data.over10Log || []);
+            }
+          }
           save(); toast("Restored " + data.trips.length + " trips"); go("book");
         } catch (e) { alert("Could not restore: " + e.message); }
       };
@@ -1513,11 +1580,13 @@
   });
   document.addEventListener("submit", function (ev) {
     ev.preventDefault();
+    if (ev.target.id === "feedback-form") { submitFeedback(ev.target); return; }
+    if (ev.target.id === "over10-form") { submitOver10(); return; }
     if (ev.target.id === "trip-form") saveForm(ev.target);
     if (ev.target.id === "settings-form") {
       var f = new FormData(ev.target);
       var s = state.settings;
-      ["homeTerminal", "payMode", "hourlyRate", "mileRate", "tripRate", "basicDayRate", "shiftDiffAfternoon", "shiftDiffNight", "callLeadMinutes"].forEach(function (k) { s[k] = (f.get(k) || "").trim(); });
+      ["homeTerminal", "payMode", "hourlyRate", "mileRate", "tripRate", "basicDayRate", "shiftDiffAfternoon", "shiftDiffNight", "callLeadMinutes", "clearTrackInboxKey"].forEach(function (k) { s[k] = (f.get(k) || "").trim(); });
       s.otAfter8 = f.get("otAfter8") === "on";
       s.shiftDiff = f.get("shiftDiff") === "on";
       s.resetHours = Number(f.get("resetHours")) === 36 ? 36 : 32;
@@ -1796,14 +1865,14 @@
       ? "<p>" + esc(info.lead) + "</p>"
       : "<p>" + esc(info.lead) + '</p><ol class="install-steps">' + stepItems(info) + "</ol>";
     var btn = st.canNative ? '<button type="button" class="btn amber small" data-action="install-go">Install App</button>' : "";
-    var title = st.canNative && st.platform === "desktop" ? "Install RailRestCrew" : info.title;
+    var title = st.canNative && st.platform === "desktop" ? "Install TrackClock" : info.title;
     return '<div class="install-copy"><strong>' + esc(title) + "</strong>" + body + "</div>" +
       '<div class="install-actions">' + btn +
       '<button type="button" class="install-x" data-action="install-dismiss" aria-label="Dismiss install tip">×</button></div>';
   }
   function installCardInner(st) {
     if (!st || st.installed) {
-      return '<h2>Install on your phone</h2><p class="small" style="margin:0">RailRestCrew is installed on this device. Open it from your home screen. It works offline, and your trips stay on this phone.</p>';
+      return '<h2>Install on your phone</h2><p class="small" style="margin:0">TrackClock is installed on this device. Open it from your home screen. It works offline, and your trips stay on this phone.</p>';
     }
     return '<h2>Install on your phone</h2>' +
       '<p class="small" style="margin-top:0">There is no app-store download. Add it to your home screen and it opens like an app, offline. Your trips stay on this device.</p>' +
@@ -1839,7 +1908,7 @@
     modal.hidden = false;
     modal.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="install-title"><h2 id="install-title">Install / Add to Home Screen</h2>' +
       (st.canNative ? '<div class="actions" style="margin-top:0"><button type="button" class="btn amber" data-action="install-go">Install App</button></div>' : "") +
-      (st.installed ? "<p>RailRestCrew is already installed on this device.</p>" : stepsHtml("ios") + stepsHtml("android-manual") + stepsHtml("desktop")) +
+      (st.installed ? "<p>TrackClock is already installed on this device.</p>" : stepsHtml("ios") + stepsHtml("android-manual") + stepsHtml("desktop")) +
       '<div class="actions"><button type="button" class="btn" data-action="install-close">Close</button></div></div>';
     var closeBtn = modal.querySelector("[data-action='install-close']");
     if (closeBtn) { try { closeBtn.focus(); } catch (e) {} }
@@ -1854,7 +1923,7 @@
       if (result && result.outcome === "accepted") {
         try { localStorage.setItem(I.DISMISS_KEY, "1"); } catch (e) {}
         closeInstallModal();
-        toast("Installing RailRestCrew");
+        toast("Installing TrackClock");
       }
       paintInstall();
     }).catch(function () { paintInstall(); });
@@ -1869,14 +1938,451 @@
     try { localStorage.setItem(I.DISMISS_KEY, "1"); } catch (e) {}
     closeInstallModal();
     paintInstall();
-    toast("RailRestCrew added to your home screen");
+    toast("TrackClock added to your home screen");
   });
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape") {
       var modal = $("#install-modal");
       if (modal && !modal.hidden) closeInstallModal();
+      var fb = $("#feedback-modal");
+      if (fb && !fb.hidden) closeFeedbackModal();
     }
   });
+
+  // ---------- Feedback ----------
+  function readFeedbackForm(form) {
+    form = form || $("#feedback-form");
+    if (!form) return feedbackDraft;
+    feedbackDraft = {
+      category: (form.querySelector("#feedback-category") || {}).value || "feature",
+      message: (form.querySelector("#feedback-message") || {}).value || "",
+      contact: (form.querySelector("#feedback-contact") || {}).value || ""
+    };
+    return feedbackDraft;
+  }
+  function parsedFeedback() {
+    if (!F) return { ok: false, error: "Feedback is unavailable right now." };
+    return F.validate(readFeedbackForm());
+  }
+  function feedbackStatusHtml() {
+    if (!feedbackStatus.text) return "";
+    var extra = "";
+    if (feedbackStatus.issueUrl) {
+      extra = '<p class="small" style="margin:8px 0 0"><a href="' + esc(feedbackStatus.issueUrl) + '" target="_blank" rel="noopener noreferrer">Open the GitHub issue form</a></p>';
+    }
+    var cls = feedbackStatus.kind === "error" ? "error" : "notice" + (feedbackStatus.kind === "ok" ? " info" : "");
+    return '<div class="' + cls + '" id="feedback-status" role="status">' + esc(feedbackStatus.text) + extra + "</div>";
+  }
+  function paintFeedbackModal() {
+    var modal = $("#feedback-modal");
+    if (!modal || !F) return;
+    var ctx = feedbackContext();
+    var cats = F.CATEGORIES.map(function (c) {
+      return '<option value="' + c.id + '"' + (feedbackDraft.category === c.id ? " selected" : "") + ">" + esc(c.label) + "</option>";
+    }).join("");
+    var sendLabel = F.hasEndpoint() ? "Send feedback" : "Send on GitHub";
+    var sendHint = F.hasEndpoint()
+      ? "Sends this note to the TrackClock inbox. Trip logs are never included."
+      : "Opens a GitHub issue with this note filled in, so ideas stay in one place. No GitHub account? Tap Copy feedback.";
+    var mail = F.mailtoHref("TrackClock feedback", "");
+    modal.hidden = false;
+    modal.innerHTML = '<div class="modal feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title">' +
+      '<h2 id="feedback-title">We\'d love to hear your feedback</h2>' +
+      '<p class="small muted" style="margin-top:0">Feature ideas, missing rules, or bugs. Contact is optional — the app stays privacy-first.</p>' +
+      '<form id="feedback-form" autocomplete="off" novalidate>' +
+      '<div class="field"><label for="feedback-category">Category</label><select id="feedback-category" name="category">' + cats + "</select></div>" +
+      '<div class="field" style="margin-top:10px"><label for="feedback-message">Your note</label>' +
+      '<textarea id="feedback-message" name="message" maxlength="' + F.MAX_MESSAGE + '" placeholder="Share an idea, missing rule, or anything we can make better...">' + esc(feedbackDraft.message) + "</textarea></div>" +
+      '<div class="field" style="margin-top:10px"><label for="feedback-contact">Name or email <span class="muted">(optional)</span></label>' +
+      '<input type="text" id="feedback-contact" name="contact" maxlength="120" value="' + esc(feedbackDraft.contact) + '" placeholder="Only if you want a reply" autocomplete="off"></div>' +
+      '<p class="hint" style="margin:10px 0 0">Included automatically: ' + esc(ctx.rulebook) + " · TrackClock " + esc(ctx.appVersion) + " (" + esc(ctx.appDate) + "). Trip logs are never attached.</p>" +
+      feedbackStatusHtml() +
+      '<div class="actions">' +
+      '<button type="submit" class="btn amber">' + sendLabel + "</button>" +
+      '<button type="button" class="btn secondary" data-action="feedback-copy">Copy feedback</button>' +
+      (F.hasEndpoint() ? '<button type="button" class="btn secondary" data-action="feedback-github">Send on GitHub</button>' : "") +
+      (mail ? '<a class="btn secondary" href="' + esc(mail) + '">Email feedback</a>' : "") +
+      '<button type="button" class="btn secondary" data-action="feedback-close">Close</button>' +
+      "</div>" +
+      '<p class="small muted" style="margin:10px 0 0">' + sendHint + "</p>" +
+      "</form></div>";
+  }
+  function openFeedbackModal() {
+    if (!F) { toast("Feedback is unavailable right now."); return; }
+    closeInstallModal();
+    feedbackStatus = { kind: "", text: "", issueUrl: "" };
+    paintFeedbackModal();
+    var msg = $("#feedback-message");
+    if (msg) { try { msg.focus(); } catch (e) {} }
+  }
+  function closeFeedbackModal() {
+    var modal = $("#feedback-modal");
+    if (!modal) return;
+    if (!modal.hidden) readFeedbackForm();
+    modal.hidden = true;
+    modal.innerHTML = "";
+  }
+  function copyFeedback() {
+    var parsed = parsedFeedback();
+    if (!parsed.ok) {
+      feedbackStatus = { kind: "error", text: parsed.error, issueUrl: "" };
+      paintFeedbackModal();
+      return;
+    }
+    var text = F.copyText(parsed, feedbackContext());
+    function done() {
+      feedbackStatus = { kind: "ok", text: "Feedback copied. Paste it wherever you can send it.", issueUrl: "" };
+      paintFeedbackModal();
+      toast("Feedback copied");
+    }
+    function fail() {
+      feedbackStatus = { kind: "error", text: "Could not copy automatically. Select the note and copy it yourself.", issueUrl: "" };
+      paintFeedbackModal();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fail);
+    } else {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        done();
+      } catch (e) { fail(); }
+    }
+  }
+  function openFeedbackIssue() {
+    var parsed = parsedFeedback();
+    if (!parsed.ok) {
+      feedbackStatus = { kind: "error", text: parsed.error, issueUrl: "" };
+      paintFeedbackModal();
+      return;
+    }
+    var url = F.issueUrl(parsed, feedbackContext());
+    var opened = null;
+    try {
+      opened = window.open(url, "_blank");
+      if (opened) opened.opener = null;
+    } catch (e) { opened = null; }
+    feedbackStatus = {
+      kind: "ok",
+      text: opened
+        ? "GitHub should have opened with your note filled in. Review it, then submit the issue. If it did not open, use the link below."
+        : "Tap the link below to open GitHub with your note filled in.",
+      issueUrl: url
+    };
+    paintFeedbackModal();
+  }
+  function submitFeedback(form) {
+    if (!F) { toast("Feedback is unavailable right now."); return; }
+    readFeedbackForm(form);
+    var parsed = F.validate(feedbackDraft);
+    if (!parsed.ok) {
+      feedbackStatus = { kind: "error", text: parsed.error, issueUrl: "" };
+      paintFeedbackModal();
+      return;
+    }
+    if (!F.hasEndpoint()) { openFeedbackIssue(); return; }
+    feedbackStatus = { kind: "", text: "Sending…", issueUrl: "" };
+    paintFeedbackModal();
+    fetch(F.FEEDBACK_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(F.payload(parsed, feedbackContext()))
+    }).then(function (res) {
+      if (!res.ok) throw new Error("send failed");
+      feedbackDraft = { category: "feature", message: "", contact: "" };
+      feedbackStatus = { kind: "ok", text: "Thank you — your feedback was sent.", issueUrl: "" };
+      paintFeedbackModal();
+    }).catch(function () {
+      var url = F.issueUrl(parsed, feedbackContext());
+      feedbackStatus = { kind: "error", text: "Could not send just now. Copy the note, or send it as a GitHub issue.", issueUrl: url };
+      paintFeedbackModal();
+    });
+  }
+
+  // ---------- Over-10 / ClearTrack ----------
+  function over10ForTrip(t) {
+    if (!O || !t) return null;
+    return O.findByTrip(state.over10Log, t.id);
+  }
+  function over10VisualClass(entry) {
+    if (!O || !entry) return "";
+    var vis = O.visualState(entry);
+    if (vis === "won") return "over10-won";
+    if (vis === "lost") return "over10-lost";
+    if (vis === "pending") return "over10-pending";
+    return "";
+  }
+  function over10Badges(entry) {
+    if (!entry || !entry.ticketId) return "";
+    var h = "";
+    if (entry.status === "won") h += ' <span class="over10-badge won">Grievance Won</span>';
+    else if (entry.status === "lost") h += ' <span class="over10-badge lost">Grievance Lost</span>';
+    else h += ' <span class="over10-badge">Over-10</span>';
+    if (entry.viewed) h += ' <span class="over10-badge viewed">Viewed</span>';
+    return h;
+  }
+  function fmtStamp(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString();
+  }
+  function over10Meta(entry) {
+    if (!entry || !entry.ticketId) return "";
+    var h = '<div class="over10-meta">';
+    h += "<span>Ticket <b>" + esc(entry.ticketId) + "</b></span>";
+    if (entry.suppliedAt) h += "<span>Supplied " + esc(fmtStamp(entry.suppliedAt)) + "</span>";
+    if (entry.viewed) h += "<span>Viewed by Union Rep" + (entry.viewedAt ? " · " + esc(fmtStamp(entry.viewedAt)) : "") + "</span>";
+    if (entry.repComments) h += "<span>Rep comments: " + esc(entry.repComments) + "</span>";
+    h += "</div>";
+    if (entry.status === "lost" && entry.lossStatement) {
+      h += '<details class="over10-loss"><summary>Loss Statement</summary><p>' + esc(entry.lossStatement) + "</p></details>";
+    }
+    if (!entry.posted) {
+      h += '<p class="small" style="margin:6px 0 0"><a href="' + esc(O.OPEN_URL) + '" target="_blank" rel="noopener noreferrer">Open in ClearTrack</a></p>';
+    }
+    return h;
+  }
+  function over10LogCard() {
+    var log = (state.over10Log || []).slice().reverse();
+    var h = '<div class="card over10-log" id="over10-log"><div class="ledger-head" style="border-radius:8px;margin:-14px -14px 12px"><h3>Over-10 Log</h3>' +
+      '<button type="button" class="btn small secondary over10-refresh" data-action="over10-refresh">Refresh Status</button></div>';
+    if (!log.length) {
+      return h + '<p class="small muted" style="margin:0">No Over-10 reports yet. Any trip over 10 hours opens a report you can submit to ClearTrack. This log has no item cap.</p></div>';
+    }
+    h += '<p class="small muted" style="margin-top:0">' + log.length + " Over-10 report" + (log.length === 1 ? "" : "s") + " · no cap.</p>";
+    log.forEach(function (entry) {
+      h += '<div class="over10-row tcard ' + over10VisualClass(entry) + '" data-edit="' + esc(entry.tripId) + '">' +
+        '<div class="r1"><span>' + esc(entry.date || "") + (entry.train ? " · " + esc(entry.train) : "") + over10Badges(entry) + "</span>" +
+        '<span class="mono">' + (entry.totalHours != null ? dur(entry.totalHours) : "") + "</span></div>" +
+        over10Meta(entry) + "</div>";
+    });
+    return h + "</div>";
+  }
+  function hoursFromDraft(d) {
+    if (!d || !d.date || !d.onTime || !d.offTime) return d && d.totalHours;
+    var t = E.normalizeTrip({ date: d.date, onTime: d.onTime, offTime: d.offTime, terminalType: "home" });
+    return E.dutyHours(t);
+  }
+  function readOver10Form() {
+    var form = $("#over10-form");
+    if (!form || !over10Ui.draft) return over10Ui.draft;
+    over10Ui.draft.date = (form.querySelector("#over10-date") || {}).value || over10Ui.draft.date;
+    over10Ui.draft.onTime = (form.querySelector("#over10-on") || {}).value || over10Ui.draft.onTime;
+    over10Ui.draft.offTime = (form.querySelector("#over10-off") || {}).value || over10Ui.draft.offTime;
+    over10Ui.draft.claims = (form.querySelector("#over10-claims") || {}).value || "";
+    over10Ui.draft.comments = (form.querySelector("#over10-comments") || {}).value || "";
+    over10Ui.draft.totalHours = hoursFromDraft(over10Ui.draft);
+    return over10Ui.draft;
+  }
+  function paintOver10Modal() {
+    var modal = $("#over10-modal");
+    if (!modal || !over10Ui.draft) return;
+    var d = over10Ui.draft;
+    var hours = d.totalHours != null ? O.hoursText(d.totalHours) : "";
+    var edit = over10Ui.editing;
+    modal.hidden = false;
+    modal.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="over10-title">' +
+      '<h2 id="over10-title">Over-10 Report Notification</h2>' +
+      '<p class="small muted" style="margin-top:0">This trip is over 10 hours. Review the auto-filled grievance form before it goes to ClearTrack.</p>' +
+      '<form id="over10-form" autocomplete="off">' +
+      '<div class="grid">' +
+      '<div class="field"><label for="over10-date">Date</label><input type="date" id="over10-date" value="' + esc(d.date) + '"' + (edit ? "" : " readonly") + "></div>" +
+      '<div class="field"><label for="over10-hours">Total hours</label><input type="text" id="over10-hours" value="' + esc(hours) + '" readonly></div>' +
+      '<div class="field"><label for="over10-on">On-duty</label><input type="text" id="over10-on" class="time24" value="' + esc(d.onTime) + '"' + (edit ? "" : " readonly") + "></div>" +
+      '<div class="field"><label for="over10-off">Off-duty</label><input type="text" id="over10-off" class="time24" value="' + esc(d.offTime) + '"' + (edit ? "" : " readonly") + "></div>" +
+      '<div class="field full"><label for="over10-claims">Claim details</label><input type="text" id="over10-claims" value="' + esc(d.claims) + '"' + (edit ? "" : " readonly") + "></div>" +
+      '<div class="field full"><label for="over10-comments">Comments</label><textarea id="over10-comments"' + (edit ? "" : " readonly") + ">" + esc(d.comments) + "</textarea></div>" +
+      "</div>" +
+      '<p class="over10-disclaimer">This report will be sent to your union representatives. You are your own timekeeper.</p>' +
+      (over10Ui.status ? '<div class="notice' + (over10Ui.status.indexOf("Could not") === 0 || over10Ui.status.indexOf("offline") >= 0 ? " block" : " info") + '">' + esc(over10Ui.status) +
+        (over10Ui.openUrl ? ' <a href="' + esc(over10Ui.openUrl) + '" target="_blank" rel="noopener noreferrer">Open in ClearTrack</a>' : "") + "</div>" : "") +
+      '<div class="actions">' +
+      '<button type="submit" class="btn amber">Yes, Submit to ClearTrack</button>' +
+      '<button type="button" class="btn secondary" data-action="over10-edit">Edit / Modify Times</button>' +
+      (over10Ui.openUrl ? '<button type="button" class="btn secondary" data-action="over10-open-ct">Open in ClearTrack</button>' : "") +
+      '<button type="button" class="btn secondary" data-action="over10-close">Close</button>' +
+      "</div></form></div>";
+  }
+  function openOver10Modal(tripId) {
+    if (!O) return;
+    var trip = state.trips.filter(function (x) { return x.id === tripId; })[0];
+    if (!trip) return;
+    var existing = O.findByTrip(state.over10Log, tripId);
+    if (existing && existing.ticketId && existing.posted) return;
+    var duty = E.dutyHours(trip);
+    if (!O.isOver10(duty) && !(existing && existing.ticketId)) return;
+    over10Ui = {
+      tripId: tripId,
+      draft: O.draftFromTrip(trip, duty, existing || {}),
+      editing: false,
+      status: "",
+      openUrl: ""
+    };
+    closeInstallModal();
+    closeFeedbackModal();
+    paintOver10Modal();
+  }
+  function closeOver10Modal() {
+    var modal = $("#over10-modal");
+    if (!modal) return;
+    modal.hidden = true;
+    modal.innerHTML = "";
+    over10Ui = { tripId: "", draft: null, editing: false, status: "", openUrl: "" };
+  }
+  function editOver10Times() {
+    readOver10Form();
+    over10Ui.editing = true;
+    over10Ui.status = "You can change the date, times, claim details, or comments, then tap Yes, Submit to ClearTrack.";
+    paintOver10Modal();
+  }
+  function applyOver10TimesToTrip(draft) {
+    var trip = state.trips.filter(function (x) { return x.id === over10Ui.tripId; })[0];
+    if (!trip || !draft) return;
+    var next = E.normalizeTrip(Object.assign({}, trip, {
+      date: draft.date, onTime: draft.onTime, offTime: draft.offTime,
+      wageClaim: draft.claims, notes: draft.comments
+    }));
+    next.id = trip.id; next.createdAt = trip.createdAt; next.demo = trip.demo;
+    state.trips = state.trips.map(function (x) { return x.id === trip.id ? next : x; });
+  }
+  function postOver10(payload) {
+    function parse(res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        return { ok: res.ok, status: res.status, body: body };
+      });
+    }
+    return fetch(O.OVER10_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload)
+    }).then(parse).then(function (res) {
+      if (res.ok) return { ok: true, via: "over10", body: res.body };
+      var key = (state.settings.clearTrackInboxKey || "").trim();
+      return fetch(O.inboxUrl(key), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload)
+      }).then(parse).then(function (inbox) {
+        if (inbox.ok) return { ok: true, via: "inbox", body: inbox.body };
+        throw new Error("ClearTrack did not accept the Over-10 report.");
+      });
+    }).catch(function () {
+      var key = (state.settings.clearTrackInboxKey || "").trim();
+      return fetch(O.inboxUrl(key), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload)
+      }).then(parse).then(function (inbox) {
+        if (inbox.ok) return { ok: true, via: "inbox", body: inbox.body };
+        throw new Error("offline");
+      });
+    });
+  }
+  function submitOver10() {
+    if (!O || !over10Ui.draft) return;
+    var draft = readOver10Form();
+    if (over10Ui.editing) applyOver10TimesToTrip(draft);
+    if (!O.isOver10(draft.totalHours)) {
+      over10Ui.status = "These times are no longer over 10 hours. Save the trip again if you still need to change it.";
+      paintOver10Modal();
+      save();
+      return;
+    }
+    var ticketId = O.makeTicketId(draft.date || new Date());
+    var suppliedAt = new Date().toISOString();
+    var payload = O.payloadFromDraft(draft, ticketId, suppliedAt);
+    var entry = O.normalizeEntry({
+      tripId: over10Ui.tripId,
+      ticketId: ticketId,
+      suppliedAt: suppliedAt,
+      date: draft.date,
+      onTime: draft.onTime,
+      offTime: draft.offTime,
+      onDuty: draft.onDuty,
+      offDuty: draft.offDuty,
+      totalHours: draft.totalHours,
+      train: draft.train,
+      origin: draft.origin,
+      destination: draft.destination,
+      terminal: draft.terminal,
+      claims: draft.claims,
+      comments: draft.comments,
+      status: "pending",
+      posted: false
+    });
+    state.over10Log = O.upsert(state.over10Log, entry);
+    save();
+    over10Ui.status = "Sending to ClearTrack…";
+    paintOver10Modal();
+    postOver10(payload).then(function (res) {
+      entry.posted = true;
+      entry.status = "submitted";
+      entry.postError = "";
+      state.over10Log = O.upsert(state.over10Log, entry);
+      save();
+      toast("Over-10 report " + ticketId + " sent to ClearTrack");
+      closeOver10Modal();
+      go("book");
+      refreshOver10Status(false);
+    }).catch(function () {
+      entry.posted = false;
+      entry.postError = "offline";
+      state.over10Log = O.upsert(state.over10Log, entry);
+      save();
+      over10Ui.status = "Could not reach ClearTrack. The ticket is saved in your Over-10 Log.";
+      over10Ui.openUrl = O.OPEN_URL;
+      paintOver10Modal();
+    });
+  }
+  function refreshOver10Status(manual) {
+    if (!O) return;
+    var ids = O.ticketIds(state.over10Log);
+    if (!ids.length) {
+      if (manual) toast("No Over-10 tickets to refresh");
+      return;
+    }
+    fetch(O.statusUrl(ids), { headers: { Accept: "application/json" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("status " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        state.over10Log = O.mergeStatus(state.over10Log, data);
+        save();
+        if (view === "book" || view === "now") render();
+        if (manual) toast("ClearTrack status updated");
+      })
+      .catch(function () {
+        var key = (state.settings.clearTrackInboxKey || "").trim();
+        if (!key) {
+          if (manual) toast("Could not refresh ClearTrack status");
+          return;
+        }
+        fetch(O.inboxUrl(key), { headers: { Accept: "application/json" } })
+          .then(function (res) { return res.ok ? res.json() : []; })
+          .then(function (rows) {
+            var mapped = (Array.isArray(rows) ? rows : []).map(function (r) {
+              return {
+                ticketId: r.claimTicket,
+                suppliedAt: r.receivedAt,
+                viewed: !!r.grievanceId,
+                status: r.grievanceId ? "viewed" : "submitted",
+                repComments: r.comments
+              };
+            });
+            state.over10Log = O.mergeStatus(state.over10Log, mapped);
+            save();
+            if (view === "book" || view === "now") render();
+            if (manual) toast("ClearTrack inbox status updated");
+          })
+          .catch(function () { if (manual) toast("Could not refresh ClearTrack status"); });
+      });
+  }
 
   // ---------- start ----------
   load();
@@ -1884,6 +2390,7 @@
   if (location.hash === "#book") view = "book";
   if (location.hash === "#cra" || location.hash === "#meals") view = "cra";
   render();
+  refreshOver10Status(false);
   setInterval(function () { tickClock(); if (view === "now") render(); }, 60000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && view === "now") render(); });
 
@@ -1892,5 +2399,5 @@
   }
 
   // Debug/testing hook (read-only helpers)
-  window.RailRestCrew = { state: state, go: go, render: render };
+  window.TrackClock = { state: state, go: go, render: render };
 })();
