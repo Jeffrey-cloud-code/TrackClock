@@ -22,7 +22,12 @@
         "Each statement has an Evidence & Easily Obtained Info Packet: notice details, train and shift facts, people and records, and a quick evidence checklist.",
         "Pull from Logged Trip fills train, subdivision, on-duty, tie-up, hours, rest booked, and Home / AFHT terminal from a saved Time Book trip.",
         "Photos and files stay on this device, with a size guard. Copy or print a Statement & Evidence Packet for your union rep or ClearTrack.",
-        "Welcome quick-launch cards open Status, Utility, and the Statement Calendar. TrackClock stays 100% ad-free."
+        "Welcome quick-launch cards open Status, Utility, and the Statement Calendar. TrackClock stays 100% ad-free.",
+        "Time & Call Figure Calculator in Utility always works, even with no trip logged: tie-up, rest pills, Kaplan call windows, courtesy call, and a live legal-call check with countdowns.",
+        "Message Centre is its own screen, opened from the top-right Message Centre button with an unread/active badge. Utility stays focused on crew tools and calculators.",
+        "Library is its own screen for the Collective Agreement & Awards Library, with the same collapsible tabs and source links.",
+        "Message Centre now also shows upcoming Statement Calendar dates and 60-day grievance deadline alerts.",
+        "Settings stays for railroad, ruleset, time zone, home terminal, call-window defaults, alert toggles, display, ClearTrack, and backup. Share, updates, tip, help, and CRA meals live in Utility."
       ]
     },
     {

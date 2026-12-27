@@ -169,5 +169,27 @@ eq(S.findStatement(listed, "s1").notes, "Need the DOB");
 eq(S.removeStatement(listed, "s1").length, 1);
 eq(S.STORAGE_KEY, "trackclock.statements.v1");
 eq(S.IDB_NAME, "trackclock-statements");
+eq(S.ALERT_APPROACH_DAYS, 7);
+
+var deadlineSoon = S.normalizeStatement({
+  id: "soon",
+  type: "statement",
+  status: "pending",
+  eventDate: "2026-12-20",
+  grievanceDate: "2026-12-30"
+});
+var stmtAlerts = S.statementAlerts([deadlineSoon], "2026-12-27");
+check(stmtAlerts.some(function (a) { return a.id === "stmt-grievance-soon" && a.title.indexOf("3 day") >= 0; }), stmtAlerts.map(function (a) { return a.title; }).join(" | "));
+
+var overdue = S.statementAlerts([
+  S.normalizeStatement({ id: "late", type: "grievance", status: "pending", eventDate: "2026-12-01", grievanceDate: "2026-12-20" })
+], "2026-12-27");
+eq(overdue[0].id, "stmt-overdue-late");
+eq(overdue[0].level, "block");
+
+var todayStmt = S.statementAlerts([
+  S.normalizeStatement({ id: "today", type: "witness", status: "scheduled", eventDate: "2026-12-27", grievanceDate: "2027-02-25" })
+], "2026-12-27");
+check(todayStmt.some(function (a) { return a.id === "stmt-upcoming-today" && a.title.indexOf("today") >= 0; }));
 
 console.log("statements.test.js: " + passed + " checks passed");

@@ -391,7 +391,8 @@ input[type=checkbox],input[type=radio]{width:22px;max-width:22px;min-width:22px;
 @media (max-width:520px){
   .topbar:has(.install-menu:not([hidden])) .tagline{display:none}
 }
-.install-menu,.alerts-menu{background:transparent;border:1.5px solid var(--amber);color:var(--amber);border-radius:8px;padding:6px 8px;font-size:12px;font-weight:800;letter-spacing:.3px;cursor:pointer;min-height:36px;position:relative}
+.install-menu,.alerts-menu{background:transparent;border:1.5px solid var(--amber);color:var(--amber);border-radius:8px;padding:6px 8px;font-size:12px;font-weight:800;letter-spacing:.3px;cursor:pointer;min-height:36px;position:relative;white-space:nowrap}
+.alerts-menu.active{background:var(--amber);color:#1b1714}
 .alerts-menu.has-unread{background:var(--amber);color:#ffffff}
 .alerts-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:5px;padding:0 5px;border-radius:999px;background:#ffffff;color:#c8102e;font-size:11px;font-weight:900;line-height:1}
 .alerts-menu.has-unread .alerts-badge{background:#ffffff;color:#c8102e}
@@ -503,7 +504,7 @@ input[type=checkbox],input[type=radio]{width:22px;max-width:22px;min-width:22px;
 }
 @media (max-width:420px){
   .top-actions{gap:6px}
-  .alerts-menu,.install-menu{padding:6px 7px}
+  .alerts-menu,.install-menu{padding:6px 7px;font-size:11px}
 }
 
 /* v2.3.0 warm night-shift polish */
@@ -578,6 +579,8 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
 .launch-card .tool-ico{margin-bottom:2px}
 .stmt-cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
 .stmt-cal-head h3{margin:0;font-size:16px}
+.stmt-cal-head .btn{min-width:44px;min-height:44px}
+#statement-day-panel .btn,#statement-upcoming .btn,.crew-chip{min-height:44px}
 .stmt-week,.stmt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .stmt-week span{text-align:center;font-size:11px;font-weight:800;letter-spacing:.4px;color:var(--muted);padding:4px 0}
 .stmt-day{position:relative;min-height:48px;border:1px solid var(--line);border-radius:10px;background:#241f1b;color:var(--text);
@@ -589,14 +592,14 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
 .stmt-dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;min-height:8px}
 .stmt-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .stmt-dot.statement,.stmt-badge.statement{background:#e0a14a}
-.stmt-dot.notice,.stmt-badge.notice{background:#7f93a8}
+.stmt-dot.notice-mark,.stmt-badge.notice-mark{background:#7f93a8}
 .stmt-dot.witness,.stmt-badge.witness{background:#7dba7a}
 .stmt-dot.grievance,.stmt-badge.grievance{background:#d4654a}
 .stmt-legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:10px 0 0}
 .stmt-legend span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .stmt-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;color:#1b1714}
 .stmt-row{border:1px solid var(--line);border-left:5px solid var(--amber);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:#241f1b}
-.stmt-row.notice{border-left-color:#7f93a8}
+.stmt-row.notice-mark{border-left-color:#7f93a8}
 .stmt-row.witness{border-left-color:#7dba7a}
 .stmt-row.grievance{border-left-color:#d4654a}
 .stmt-row h3{margin:0 0 4px;font-size:15px}
@@ -606,6 +609,12 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
 .stmt-file{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#241f1b}
 .stmt-local{border:1px dashed var(--amber);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--muted);margin:8px 0}
 .stmt-packet{white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;background:#241f1b;border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto}
+.call-figure-results{grid-template-columns:1fr 1fr;margin-top:4px}
+#call-figure-card h3{margin:14px 0 8px}
+#call-figure-card .btn[disabled]{opacity:.45;cursor:not-allowed}
+@media (min-width:720px){
+  .call-figure-results{grid-template-columns:repeat(3,1fr)}
+}
 @media (max-width:520px){
   .app{padding:16px 14px 118px}
   .card{padding:16px}

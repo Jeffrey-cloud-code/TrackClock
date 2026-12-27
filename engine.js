@@ -615,6 +615,9 @@
       settings.milesOffCurrent = Number(settings.milesOffCurrent);
     }
     settings.courtesyCall = settings.courtesyCall === true || settings.courtesyCall === "true" || settings.courtesyCall === 1 || settings.courtesyCall === "1";
+    settings.alertDrpr = !(settings.alertDrpr === false || settings.alertDrpr === "false" || settings.alertDrpr === 0 || settings.alertDrpr === "0");
+    settings.alertMiles = !(settings.alertMiles === false || settings.alertMiles === "false" || settings.alertMiles === 0 || settings.alertMiles === "0");
+    settings.alertStatements = !(settings.alertStatements === false || settings.alertStatements === "false" || settings.alertStatements === 0 || settings.alertStatements === "0");
     return settings;
   }
 

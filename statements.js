@@ -17,6 +17,7 @@
   var MAX_FILE_BYTES = 1572864;
   var MAX_FILES_PER_STATEMENT = 6;
   var MAX_TOTAL_BYTES = 8388608;
+  var ALERT_APPROACH_DAYS = 7;
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -269,6 +270,46 @@
     return upcoming || s.status === "scheduled" || s.status === "pending";
   }
 
+  function statementAlerts(statements, today) {
+    today = today || todayYmd();
+    var out = [];
+    upcomingStatements(statements, today).forEach(function (s) {
+      var type = typeById(s.type);
+      var next = nextDate(s, today);
+      var until = daysBetween(today, next);
+      var grievanceUntil = s.grievanceDate ? daysBetween(today, s.grievanceDate) : null;
+      if (s.grievanceDate && grievanceUntil != null && grievanceUntil < 0 && s.status !== "filed") {
+        out.push({
+          id: "stmt-overdue-" + s.id,
+          kind: "statement",
+          level: "block",
+          title: "Grievance deadline passed",
+          body: type.label + (s.train ? " · " + s.train : "") + " had a 60-day grievance filing deadline on " + s.grievanceDate + ". Open the Statement Calendar packet and check with your union rep."
+        });
+        return;
+      }
+      if (s.grievanceDate && grievanceUntil != null && grievanceUntil >= 0 && grievanceUntil <= ALERT_APPROACH_DAYS && s.status !== "filed") {
+        out.push({
+          id: "stmt-grievance-" + s.id,
+          kind: "statement",
+          level: grievanceUntil <= 2 ? "block" : "warn",
+          title: grievanceUntil === 0 ? "Grievance deadline today" : "Grievance deadline in " + grievanceUntil + " day" + (grievanceUntil === 1 ? "" : "s"),
+          body: type.label + (s.train ? " · " + s.train : "") + " · 60-day filing deadline " + s.grievanceDate + ". Finish the evidence packet before you file."
+        });
+      }
+      if (until != null && until >= 0 && until <= ALERT_APPROACH_DAYS && next !== s.grievanceDate) {
+        out.push({
+          id: "stmt-upcoming-" + s.id,
+          kind: "statement",
+          level: until <= 1 ? "warn" : "info",
+          title: until === 0 ? type.label + " today" : type.label + " in " + until + " day" + (until === 1 ? "" : "s"),
+          body: (s.eventDate ? "Event " + s.eventDate : "Upcoming statement") + (s.location ? " · " + s.location : "") + (s.train ? " · " + s.train : "") + ". Open Statement Calendar to review the evidence packet."
+        });
+      }
+    });
+    return out;
+  }
+
   function upcomingStatements(statements, today) {
     today = today || todayYmd();
     return (statements || []).map(normalizeStatement).filter(function (s) {
@@ -481,6 +522,7 @@
     MAX_FILE_BYTES: MAX_FILE_BYTES,
     MAX_FILES_PER_STATEMENT: MAX_FILES_PER_STATEMENT,
     MAX_TOTAL_BYTES: MAX_TOTAL_BYTES,
+    ALERT_APPROACH_DAYS: ALERT_APPROACH_DAYS,
     MONTHS: MONTHS,
     WEEKDAYS: WEEKDAYS,
     TYPES: TYPES,
@@ -508,6 +550,7 @@
     nextDate: nextDate,
     isActive: isActive,
     upcomingStatements: upcomingStatements,
+    statementAlerts: statementAlerts,
     factsFromTrip: factsFromTrip,
     applyTripFacts: applyTripFacts,
     evidenceSummary: evidenceSummary,
