@@ -1,7 +1,7 @@
 /* TrackClock UI. All data stays in this browser (localStorage). */
 (function () {
   "use strict";
-  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall, F = window.RRCFeedback, O = window.TCOver10;
+  var E = window.RRC, R = window.CrewRules, TZ = window.RRCTZ, I = window.RRCInstall, F = window.RRCFeedback, O = window.TCOver10, U = window.TCUpdates;
   var KEY = "trackclock.v1";
   var LEGACY_KEY = "railrestcrew.v1";
   var OVER10_KEY = "trackclock.over10.v1";
@@ -875,15 +875,15 @@
   }
 
   // ---------- Rules ----------
+  function updatesLinkCard() {
+    return '<div class="card"><h2>Updates</h2><p class="small" style="margin-top:0">See what changed in TrackClock, including automatic updates and the ClearTrack visual refresh.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="updates">Open Updates</button></div></div>';
+  }
   function renderRules() {
     var rid = rules().id;
     var pick = rulebookPicker();
-    if (rid === "us") return pick + renderRulesUS();
-    if (rid === "uk") return pick + renderRulesUK();
-    if (rid === "au") return pick + renderRulesAU();
-    if (rid === "nz") return pick + renderRulesNZ();
-    if (rid === "custom") return pick + renderRulesCustom();
-    return pick + renderRulesCA();
+    var body = rid === "us" ? renderRulesUS() : rid === "uk" ? renderRulesUK() : rid === "au" ? renderRulesAU() : rid === "nz" ? renderRulesNZ() : rid === "custom" ? renderRulesCustom() : renderRulesCA();
+    return pick + body + updatesLinkCard();
   }
   function renderRulesUK() {
     return '<div class="card rules"><h2>Duty &amp; rest rules used — UK Hidden limits</h2>' +
@@ -953,6 +953,16 @@
       '</dl>' +
       '<h3>Please confirm</h3><p class="small">The "until 08:00" extension reading, the reset-break start-to-start count, and reset detection (the app cannot tell where a long break off was spent) are interpretations to check against how your terminal applies them.</p>' +
       privacyNote() + '</div>';
+  }
+
+  function renderUpdates() {
+    if (U) U.markVersionSeen(localStorage);
+    paintWhatsNew();
+    return '<div class="card"><h2>Updates / What\'s New</h2>' +
+      '<p class="small" style="margin-top:0">TrackClock ' + esc(U ? U.APP_VERSION : "2.2.0") + ' by Ironwell Works. When you are online, the app pulls the latest look and fixes automatically.</p></div>' +
+      (U ? U.changelogHtml(esc) : "") +
+      '<p class="small muted">Saved trips, CRA meal logs, crew roster, Over-10 logs, and settings stay on this device across updates.</p>' +
+      disclaimer();
   }
 
   // ---------- Settings ----------
@@ -1050,6 +1060,9 @@
       '<button class="btn danger" data-action="wipe">Delete all trips</button></div>' +
       '<p class="small muted">Example trips are fictional and labelled; remove them any time.</p></div>' +
       feedbackCard() +
+      '<div class="card" id="updates-card"><h2>Updates</h2>' +
+      '<p class="small" style="margin-top:0">Read the TrackClock changelog, including automatic background updates and the ClearTrack crimson and charcoal refresh.</p>' +
+      '<div class="actions" style="margin-top:0"><button type="button" class="btn" data-view="updates">What\'s New — v2.2</button></div></div>' +
       '<div class="card" id="support-card"><h2>Support TrackClock</h2>' +
       '<p class="small" style="margin-top:0">TrackClock is <b>100% free</b>, with no paywalls and no locked features. If it helps you, an optional tip helps Ironwell Works build more free tools for crews.</p>' +
       '<div class="actions"><a class="btn amber" id="tip-link" href="https://donate.stripe.com/bJefZi4IG90W1w39c08AE00" target="_blank" rel="noopener noreferrer">Leave an optional tip ♥</a></div>' +
@@ -1341,13 +1354,28 @@
     applyZone();
     E.setRules(rules());
     paintCraNav();
-    var html = view === "now" ? renderNow() : view === "log" ? renderLog() : view === "book" ? renderBook() : view === "cra" ? renderCra() : view === "rules" ? renderRules() : renderSettings();
+    var html = view === "now" ? renderNow() : view === "log" ? renderLog() : view === "book" ? renderBook() : view === "cra" ? renderCra() : view === "rules" ? renderRules() : view === "updates" ? renderUpdates() : renderSettings();
     app.innerHTML = html + feedbackFooter();
     if (banner) app.insertBefore(banner, app.firstChild);
     $all(".bottomnav button").forEach(function (b) { b.classList.toggle("active", b.dataset.view === view); });
     if (view === "log") { updatePreview(); paintCrewSuggest(); }
     paintInstall();
+    paintTeamstersBanner();
+    paintWhatsNew();
     tickClock();
+  }
+
+  function paintTeamstersBanner() {
+    var bar = $("#teamsters-banner");
+    var note = $("#teamsters-note");
+    var dismissed = U ? U.isBannerDismissed(sessionStorage) : false;
+    if (bar) bar.hidden = dismissed;
+    if (note) note.hidden = dismissed;
+  }
+  function paintWhatsNew() {
+    var bar = $("#whats-new-banner");
+    if (!bar) return;
+    bar.hidden = !(U && U.shouldShowUpgradeBanner(localStorage));
   }
 
   function tickClock() {
@@ -1415,6 +1443,16 @@
     if (a === "install-dismiss") {
       try { localStorage.setItem(I.DISMISS_KEY, "1"); } catch (e) {}
       paintInstall();
+      return;
+    }
+    if (a === "teamsters-dismiss") {
+      if (U) U.dismissBanner(sessionStorage);
+      paintTeamstersBanner();
+      return;
+    }
+    if (a === "whats-new-dismiss") {
+      if (U) U.markVersionSeen(localStorage);
+      paintWhatsNew();
       return;
     }
     if (a === "install-open") { openInstallModal(); return; }
@@ -2441,13 +2479,37 @@
   applyZone();
   if (location.hash === "#book") view = "book";
   if (location.hash === "#cra" || location.hash === "#meals") view = "cra";
+  if (location.hash === "#updates" || location.hash === "#whats-new") view = "updates";
   render();
   refreshOver10Status(false);
   setInterval(function () { tickClock(); if (view === "now") render(); }, 60000);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && view === "now") render(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    if (view === "now") render();
+    checkForAppUpdate();
+  });
 
+  var refreshingForUpdate = false;
+  var hadServiceWorker = false;
+  function checkForAppUpdate() {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (reg && reg.update) return reg.update();
+    }).catch(function () {});
+  }
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js").catch(function () {}); });
+    hadServiceWorker = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadServiceWorker) { hadServiceWorker = true; return; }
+      if (refreshingForUpdate) return;
+      refreshingForUpdate = true;
+      window.location.reload();
+    });
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function (reg) {
+        if (reg && reg.update) reg.update();
+      }).catch(function () {});
+    });
   }
 
   // Debug/testing hook (read-only helpers)

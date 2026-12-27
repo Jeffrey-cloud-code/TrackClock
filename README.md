@@ -28,9 +28,10 @@ Rulebooks are reference presets — always verify against your local collective 
 - **CRA Meals (TL2)** – Canadian simplified-method meal claim estimator. Builds round trips from home-terminal on-duty to
   home return off-duty, groups them by AFHT, and totals eligible meals for the tax year. Shown by default for Canada; can be
   turned on or hidden in Settings.
-- **Rules** – plain summary of the active rulebook (Canada DRPR by default).
+- **Rules** – plain summary of the active rulebook (Canada DRPR by default), plus a link to **Updates**.
+- **Updates** – changelog for TrackClock. Open it from the **What's New — v2.2** pill in the header, from Rules, or from Settings.
 - **Settings** – optional home terminal, pay estimate (hourly, per mile, or per trip; rates blank by default), reset minimum 32/36 h,
-  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack desk key, ClearTrack inbox key, and **We'd love to hear your feedback**.
+  optional call lead, clock format, JSON backup/restore, CSV export, example trips, delete all, ClearTrack desk key, ClearTrack inbox key, Updates, and **We'd love to hear your feedback**.
 - **Feedback** – a footer link on every screen, plus a Settings card. Opens a short form for a feature idea, rulebook request, bug report, or general note.
   Contact is optional. The note includes the active rulebook name and app version only — never trip logs. With no extra setup, **Send on GitHub**
   opens a pre-filled issue on this repository, and **Copy feedback** is there for anyone without a GitHub account.
@@ -57,11 +58,12 @@ Rulebooks are reference presets — always verify against your local collective 
 `node tests/cra.test.js`
 `node tests/feedback.test.js`
 `node tests/over10.test.js`
+`node tests/updates.test.js`
 
 ## Files
 index.html, styles.css, rules.js (DRPR engine from Canadian Crew Log), engine.js (Time Book logic), app.js (screens),
-sw.js + manifest.webmanifest (offline/install on https), install.js (Add to Home Screen helper), feedback.js (feedback notes),
-over10.js (Over-10 tickets and ClearTrack handoff), icons/, tests/, screenshots/.
+sw.js + manifest.webmanifest (offline/install on https; HTML, CSS, JS, and the manifest are network-first), install.js (Add to Home Screen helper), feedback.js (feedback notes),
+over10.js (Over-10 tickets and ClearTrack handoff), updates.js (changelog and Teamsters / TCRC banner), icons/, tests/, screenshots/.
 
 Not affiliated with any railway, regulator or union. Not an official timeslip, crew system or clearance to work.
 
@@ -110,6 +112,12 @@ Not affiliated with any railway, regulator or union. Not an official timeslip, c
 - Home-screen icon is a brass railroad pocket watch on a warm timber track.
 - GitHub Pages lives at `/TrackClock/`. Feedback issues open on the TrackClock repository.
 - ClearTrack desk keys auto-save from `?key=` or `?deskKey=` share links.
+
+## v2.2 — Automatic updates, Updates page, Teamsters / TCRC banner
+- Service worker is network-first for HTML, CSS, JS, and the manifest, with cache fallback offline. A new worker reloads the page once so phones pick up the latest look and fixes.
+- **Updates / What's New** page, header pill, and a one-time upgrade banner.
+- Slim Teamsters / TCRC ClearTrack banner. Independent app; not an official union endorsement.
+- ClearTrack crimson (`#c8102e`) and charcoal (`#111111`) stay the primary look, with warm brass accents. Saved RailRestCrew trips, CRA meals, roster, and Over-10 logs still carry over from `railrestcrew.v1`.
 
 ## License & Copyright
 
