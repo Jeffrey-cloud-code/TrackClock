@@ -797,7 +797,7 @@
       '<button type="button" class="launch-card" data-view="book">' + toolIcon("book") + "<b>Time Book</b><span>Saved trips, claims, and Over-10 log.</span></button>" +
       '<button type="button" class="launch-card" data-view="utility">' + toolIcon("call") + "<b>Utility</b><span>Call figure, miles, and Statement Calendar.</span></button>" +
       '<button type="button" class="launch-card" data-view="alerts">' + toolIcon("alert") + "<b>Message Centre</b><span>DRPR, mileage, and statement deadline alerts.</span></button>" +
-      '<button type="button" class="launch-card" data-view="library">' + toolIcon("book") + "<b>Library</b><span>Collective agreements and awards.</span></button>" +
+      '<button type="button" class="launch-card" data-view="library">' + libraryBookIcon() + "<b>Library</b><span>Collective agreements and awards.</span></button>" +
       '<button type="button" class="launch-card" data-view="statements">' + toolIcon("calendar") + "<b>Statement Calendar</b><span>Investigations, notices, and 60-day grievance dates.</span></button>" +
       '<button type="button" class="launch-card" data-view="updates">' + toolIcon("update") + "<b>Updates</b><span>Check for Updates and read what changed.</span></button>" +
       "</div></div>";
@@ -1124,7 +1124,7 @@
       }).join("");
       return '<details class="agree-tab"><summary>' + esc(g.title) + '</summary><ul class="agree-links">' + items + "</ul></details>";
     }).join("");
-    return '<section class="card tool-card" id="agreement-library"><h2>' + toolIcon("book") + 'Collective Agreement &amp; Awards Library</h2>' +
+    return '<section class="card tool-card" id="agreement-library"><h2>' + libraryBookIcon() + 'Collective Agreement &amp; Awards Library</h2>' +
       '<p class="small" style="margin-top:0">Open a tab for the source documents. Links open in a new tab. TrackClock is unofficial — always check the current agreement and local terminal rules.</p>' +
       tabs + "</section>";
   }
@@ -1150,8 +1150,11 @@
       '<button type="button" class="btn secondary" data-view="now">Open Status</button></div></div>' +
       disclaimer();
   }
+  function libraryBookIcon() {
+    return '<svg class="lib-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2C10.1 4.9 7.6 4.3 4.5 4.3v13.2c3.1 0 5.6.6 7.5 1.9 1.9-1.3 4.4-1.9 7.5-1.9V4.3c-3.1 0-5.6.6-7.5 1.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.2v13.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  }
   function renderLibrary() {
-    return '<div class="card"><h2>Library</h2>' +
+    return '<div class="card tool-card"><h2>' + libraryBookIcon() + 'Library</h2>' +
       '<p class="small" style="margin-top:0">Collective agreements and awards in one place. Open a tab for the source documents.</p></div>' +
       agreementLibraryCard() +
       '<div class="card"><h2>Rules</h2><p class="small" style="margin-top:0">Plain summary of the active rulebook.</p>' +
